@@ -11,15 +11,15 @@ Monorepo for SIWS.
 
 ## Packages
 
-| Path | Description |
-| --- | --- |
+| Path                             | Description                                                                |
+| -------------------------------- | -------------------------------------------------------------------------- |
 | [`packages/siws`](packages/siws) | The [`@talismn/siws`](https://www.npmjs.com/package/@talismn/siws) library |
-| [`apps/demo`](apps/demo) | Next.js demo dapp showcasing the full sign-in flow |
-| [`apps/docs`](apps/docs) | Documentation site (Astro + Starlight) |
+| [`apps/demo`](apps/demo)         | Next.js demo dapp showcasing the full sign-in flow                         |
+| [`apps/docs`](apps/docs)         | Documentation site (Astro + Starlight)                                     |
 
 ## Development
 
-Requires [pnpm](https://pnpm.io) 11+.
+Requires [Node.js](https://nodejs.org) 24 (see `.node-version`) and [pnpm](https://pnpm.io) 11+.
 
 ```bash
 pnpm install

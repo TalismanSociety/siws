@@ -2,8 +2,8 @@ packages:
   - packages/*
   - apps/*
 overrides:
-  # yaml <2.8.3 pulled transitively by @astrojs/check's language server (build-time only)
-  yaml: ">=2.8.3"
+  # ws <8.23.0 is pinned exactly by miniflare and @cloudflare/vite-plugin (local dev tooling)
+  "ws@<8.23.0": ^8.23.0
 allowBuilds:
   esbuild: true
   sharp: true
