@@ -15,14 +15,14 @@
   "author": "chrisling-dev",
   "license": "MIT",
   "devDependencies": {
-    "@babel/core": "^7.23.3",
-    "@babel/preset-env": "^7.23.3",
-    "@babel/preset-typescript": "^7.23.3",
-    "@types/jest": "^29.5.8",
+    "@babel/core": "^7.29.16",
+    "@babel/preset-env": "^7.29.14",
+    "@babel/preset-typescript": "^7.29.16",
+    "@types/jest": "^29.5.14",
     "babel-jest": "^29.7.0",
     "jest": "^29.7.0",
-    "ts-jest": "^29.1.1",
-    "typescript": "^5.2.2"
+    "ts-jest": "^29.4.15",
+    "typescript": "^5.9.3"
   },
   "dependencies": {
     "@noble/curves": "^2.2.0",

@@ -18,10 +18,10 @@
     "deploy": "pnpm --filter siws-demo deploy"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.1.0",
-    "@commitlint/cli": "^19.6.1",
-    "@commitlint/config-conventional": "^19.6.0",
-    "husky": "^8.0.0",
-    "semantic-release": "^25.0.5"
+    "@biomejs/biome": "^2.6.9",
+    "@commitlint/cli": "^19.8.1",
+    "@commitlint/config-conventional": "^19.8.1",
+    "husky": "^8.0.3",
+    "semantic-release": "^25.0.9"
   }
 }
