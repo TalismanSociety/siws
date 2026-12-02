@@ -19,7 +19,7 @@ Monorepo for SIWS.
 
 ## Development
 
-Requires [pnpm](https://pnpm.io) 11+.
+Requires [Node.js](https://nodejs.org) 24 (see `.node-version`) and [pnpm](https://pnpm.io) 11+.
 
 ```bash
 pnpm install

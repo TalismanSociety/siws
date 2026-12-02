@@ -1,6 +1,9 @@
 packages:
   - packages/*
   - apps/*
+overrides:
+  # ws <8.23.0 is pinned exactly by miniflare and @cloudflare/vite-plugin (local dev tooling)
+  "ws@<8.23.0": ^8.23.0
 allowBuilds:
   esbuild: true
   sharp: true
