@@ -75,6 +75,12 @@ describe("Address", () => {
         expect(validAddress.isEqual(otherAddress)).toBe(false)
         expect(evmAddress.isEqual(vitalikAddress)).toBe(false)
       })
+
+      it("should return false for an address that only shares its first bytes", () => {
+        const shorter = new Address(genericAddress.bytes.slice(0, 20))
+        expect(shorter.isEqual(genericAddress)).toBe(false)
+        expect(genericAddress.isEqual(shorter)).toBe(false)
+      })
     })
 
     describe("toSs58", () => {

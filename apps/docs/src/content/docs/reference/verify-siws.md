@@ -11,7 +11,7 @@ try {
   const siwsMessage = await verifySIWS(message, signature, address)
   console.log(siwsMessage.nonce)
 } catch (e) {
-  // either not a valid SIWS message or signature mismatched
+  // not a valid SIWS message, or the signature or address doesn't match
 }
 ```
 
@@ -19,7 +19,7 @@ try {
 
 - `message`: The full message that was signed, in either human-readable or JSON format.
 - `signature`: The signature produced by the wallet — hex string or `Uint8Array`, raw or `<Bytes>`-wrapped.
-- `address`: The address that claims to have signed the message.
+- `address`: The address that claims to have signed the message. It must be the same account as the address in the message, in any SS58 format.
 
 ## Lower level: `verifySignature`
 
