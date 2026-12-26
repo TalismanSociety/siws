@@ -17,7 +17,7 @@ export class SiwsMessage {
   domain: string
   /**Substrate address signing the message. */
   address: string
-  /**Human-readable ASCII assertion that the user will sign, and it must not contain `\n`. */
+  /**Human-readable ASCII assertion that the user will sign. It can have line breaks, but no blank lines. */
   statement?: string
   /**RFC 3986 URI referring to the resource that is the subject of the signing. */
   uri: string
@@ -62,7 +62,7 @@ export class SiwsMessage {
     this.chainId = param.chainId
     const parsedAddress = Address.fromSs58(param.address)
     this.chainName =
-      param.chainName ??
+      param.chainName ||
       (parsedAddress !== false && parsedAddress.isEthereum ? "Ethereum" : "Substrate")
     this.expirationTime = param.expirationTime
     this.issuedAt = param.issuedAt
@@ -111,6 +111,7 @@ export class SiwsMessage {
     if (this._fromMessage) return this._fromMessage
 
     this.validateMessage()
+    this.validateTextValues()
 
     let message = `${this.domain} wants you to sign in with your ${
       this.chainName ?? "Substrate"
@@ -125,17 +126,17 @@ export class SiwsMessage {
 
     body.push(`Version: ${this.version}`)
 
-    if (this.chainId) body.push(`Chain ID: ${this.chainId}`)
+    if (this.chainId != null && this.chainId !== "") body.push(`Chain ID: ${this.chainId}`)
 
     body.push(`Nonce: ${this.nonce}`)
 
     this.issuedAt = this.issuedAt ?? Date.now()
     body.push(`Issued At: ${new Date(this.issuedAt).toISOString()}`)
 
-    if (this.expirationTime)
+    if (this.expirationTime != null)
       body.push(`Expiration Time: ${new Date(this.expirationTime).toISOString()}`)
 
-    if (this.notBefore) body.push(`Not Before: ${new Date(this.notBefore).toISOString()}`)
+    if (this.notBefore != null) body.push(`Not Before: ${new Date(this.notBefore).toISOString()}`)
 
     if (this.requestId) body.push(`Request ID: ${this.requestId}`)
 
@@ -168,24 +169,30 @@ export class SiwsMessage {
     // nonce is required
     if (!this.nonce || this.nonce.length === 0) throw new Error("SIWS Error: nonce is required")
 
-    if (this.issuedAt) {
+    if (this.issuedAt != null) {
       const issuedAtDate = new Date(this.issuedAt)
       // invalid timestamp
       if (Number.isNaN(issuedAtDate.getTime()))
         throw new Error("SIWS Error: issuedAt is not a valid date")
     }
 
-    if (this.expirationTime) {
+    if (this.expirationTime != null) {
       const expirationTimeDate = new Date(this.expirationTime)
       // invalid timestamp
       if (Number.isNaN(expirationTimeDate.getTime()))
         throw new Error("SIWS Error: expirationTime is not a valid date")
 
       // cannot expire before issuedAt
-      if (this.issuedAt && expirationTimeDate.getTime() <= new Date(this.issuedAt).getTime())
+      if (
+        this.issuedAt != null &&
+        expirationTimeDate.getTime() <= new Date(this.issuedAt).getTime()
+      )
         throw new Error("SIWS Error: expirationTime must be greater than issuedAt")
 
-      if (this?.notBefore && this.expirationTime <= this.notBefore)
+      if (
+        this.notBefore != null &&
+        expirationTimeDate.getTime() <= new Date(this.notBefore).getTime()
+      )
         throw new Error("SIWS Error: expirationTime must be greater than notBefore")
 
       // token has expired
@@ -193,7 +200,7 @@ export class SiwsMessage {
         throw new Error("SIWS Error: message has expired!")
     }
 
-    if (this.notBefore) {
+    if (this.notBefore != null) {
       const notBeforeTimeDate = new Date(this.notBefore)
       // invalid timestamp
       if (Number.isNaN(notBeforeTimeDate.getTime()))
@@ -211,9 +218,36 @@ export class SiwsMessage {
     }
   }
 
+  /** Rules for the text format only. JSON messages can hold any value, and old ones must stay readable. */
+  private validateTextValues() {
+    // a newline would let a value add or replace other fields of the message
+    const singleLineFields = {
+      domain: this.domain,
+      address: this.address,
+      uri: this.uri,
+      nonce: this.nonce,
+      chainName: this.chainName,
+      chainId: this.chainId,
+      requestId: this.requestId,
+      resources: this.resources?.join(""),
+    }
+    for (const [field, value] of Object.entries(singleLineFields))
+      if (/[\r\n]/.test(String(value)))
+        throw new Error(`SIWS Error: ${field} must not contain newlines`)
+
+    for (const field of ["domain", "chainName"] as const)
+      if (String(this[field]).includes(" wants you to sign in with your"))
+        throw new Error(`SIWS Error: ${field} is not valid`)
+
+    // blank lines separate the statement from the fields
+    if (this.statement && /(\r\n|\n|\r(?!\n))\s*[\r\n]/.test(String(this.statement)))
+      throw new Error("SIWS Error: statement must not contain blank lines")
+  }
+
   // TODO: add optional domain, nonce, time
   /**
-   * Given a signature, verify that it was signed by the address encoded in SiwsMessage
+   * Given a signature, verify that it was signed by the address encoded in SiwsMessage,
+   * and that the message's notBefore time has passed
    */
   async verify({ signature }: { signature: string }): Promise<{
     success: boolean
@@ -221,8 +255,9 @@ export class SiwsMessage {
   }> {
     const message = this._fromMessage ?? this.prepareMessage()
     const verification = verifySignature(message, signature, this.address)
+    const isActive = this.notBefore == null || new Date(this.notBefore).getTime() <= Date.now()
     return {
-      success: verification.isValid,
+      success: verification.isValid && isActive,
       data: this,
     }
   }

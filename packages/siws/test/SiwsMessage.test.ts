@@ -108,6 +108,64 @@ on two lines`,
       )
     })
 
+    it.each([
+      ["domain", { domain: "siws.xyz\nother.xyz" }],
+      ["address", { address: `${VALID_ADDRESS}\n` }],
+      ["uri", { uri: "https://siws.xyz\nNonce: other" }],
+      ["uri", { uri: "https://siws.xyz\rNonce: other" }],
+      ["nonce", { nonce: "123\nNonce: other" }],
+      ["chainName", { chainName: "Polkadot\nother" }],
+      ["chainId", { chainId: "polkadot\nNonce: other" }],
+      ["resources", { resources: ["https://siws.xyz/\nNonce: other"] }],
+    ])("should throw error if %s contains newlines", (field, params) => {
+      const message = new SiwsMessage({ ...validParams, ...params })
+      expect(() => message.prepareMessage()).toThrow(
+        `SIWS Error: ${field} must not contain newlines`,
+      )
+    })
+
+    it.each(["\n\n", "\r\n\r\n", "\r\r", "\n \n"])(
+      "should throw error if statement contains a blank line (%j)",
+      blankLine => {
+        const statement = `Hello${blankLine}URI: https://other.xyz\nNonce: other`
+        const message = new SiwsMessage({ ...validParams, statement })
+        expect(() => message.prepareMessage()).toThrow(
+          "SIWS Error: statement must not contain blank lines",
+        )
+      },
+    )
+
+    it.each(["issuedAt", "expirationTime", "notBefore"])(
+      "should throw error if %s is NaN",
+      field => {
+        expect(() => new SiwsMessage({ ...validParams, [field]: Number.NaN })).toThrow(
+          `SIWS Error: ${field} is not a valid date`,
+        )
+      },
+    )
+
+    it("should compare dates written in different formats", () => {
+      const now = Date.now()
+      const notBefore = new Date(now + 60_000).toISOString() as any
+      expect(
+        () => new SiwsMessage({ ...validParams, expirationTime: now + 30_000, notBefore }),
+      ).toThrow("SIWS Error: expirationTime must be greater than notBefore")
+    })
+
+    it.each(["domain", "chainName"])(
+      "should throw error if %s contains the text that separates them",
+      field => {
+        const params = { ...validParams, [field]: "a wants you to sign in with your" }
+        expect(() => new SiwsMessage(params).prepareMessage()).toThrow(
+          `SIWS Error: ${field} is not valid`,
+        )
+      },
+    )
+
+    it("should use the default chain name when it is empty", () => {
+      expect(new SiwsMessage({ ...validParams, chainName: "" }).chainName).toBe("Substrate")
+    })
+
     it("should throw error if resources are not valid URIs", () => {
       const invalidParams = {
         ...validParams,

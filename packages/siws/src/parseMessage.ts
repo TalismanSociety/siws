@@ -1,5 +1,14 @@
 import { SiwsMessage } from "./SiwsMessage.js"
 
+/** Reads an ISO 8601 date. Timestamps, which JSON messages use, are kept as they are. */
+const parseDate = (value: string | number | undefined): number | undefined => {
+  if (typeof value !== "string") return value
+  // Date also reads free text such as "garbage 2030", and moves February 30 to March
+  const [, day] = /^((?:\d{4}|[+-]\d{6})-\d{2}-\d{2})T/.exec(value) ?? []
+  if (!day || !new Date(`${day}T00:00:00Z`).toISOString().startsWith(day)) throw new Error()
+  return new Date(value).getTime()
+}
+
 export const parseJson = (json: string): SiwsMessage | undefined => {
   try {
     const {
@@ -29,9 +38,9 @@ export const parseJson = (json: string): SiwsMessage | undefined => {
       nonce,
       chainName,
       chainId,
-      expirationTime,
-      issuedAt,
-      notBefore,
+      expirationTime: parseDate(expirationTime),
+      issuedAt: parseDate(issuedAt),
+      notBefore: parseDate(notBefore),
       requestId,
       resources,
     })
@@ -39,6 +48,17 @@ export const parseJson = (json: string): SiwsMessage | undefined => {
     throw new Error("SIWS Error: Invalid SIWS json message.")
   }
 }
+
+const FIELDS = [
+  "URI",
+  "Version",
+  "Chain ID",
+  "Nonce",
+  "Issued At",
+  "Expiration Time",
+  "Not Before",
+  "Request ID",
+]
 
 export const parseMessage = (message: string): SiwsMessage => {
   // In case a valid JSON message is passed
@@ -48,17 +68,8 @@ export const parseMessage = (message: string): SiwsMessage => {
   } catch {}
 
   try {
-    let uri: string | undefined
-    let version: string | undefined
-    let nonce: string | undefined
-    let chainId: number | string | undefined
-    let expirationTime: number | undefined
-    let issuedAt: number | undefined
-    let notBefore: number | undefined
-    let requestId: string | undefined
-    let resources: string[] | undefined
-
     const sections = message.split("\n\n")
+    if (sections.length > 3) throw new Error()
     const firstSection = sections[0]
     const body = sections[2] ?? sections[1]
 
@@ -71,7 +82,7 @@ export const parseMessage = (message: string): SiwsMessage => {
     const domain = introLineParts[0]
 
     if (introLineParts[1].length === 8) throw new Error()
-    const chainName = introLineParts[1].replace(" account:", "")
+    const chainName = introLineParts[1].replace(/ account:$/, "")
 
     // parse address
     const address = headers[1]
@@ -79,35 +90,37 @@ export const parseMessage = (message: string): SiwsMessage => {
 
     // headers[2], if present, is a legacy `(azeroId)` line. Azero ID support was removed;
     // the line is tolerated (ignored) so messages signed by older clients still parse and verify.
+    if (headers.length > 3 || (headers[2] && !/^\(.*\)$/.test(headers[2]))) throw new Error()
 
     // parse statement: statement exists if there are 3 sections
-    const statement = sections[2] ? sections[1] : undefined
-    if (statement !== undefined && statement.length === 0) throw new Error()
+    // if it ends with a line break, the split leaves it at the start of the body
+    const trailingLineBreak = body.startsWith("\n") ? "\n" : ""
+    const statement = sections[2] ? sections[1] + trailingLineBreak : undefined
+    if (sections[2] && !sections[1]) throw new Error()
 
-    // parse uri, nonce, chain id, issued at, expiration time
-    const bodyLines = body.split("\n")
-    bodyLines.forEach(line => {
-      const [key, value] = line.split(": ")
-      if (key === "URI") uri = value
-      if (key === "Version") version = value
-      if (key === "Nonce") nonce = value
-      if (key === "Chain ID") chainId = value
-      if (key === "Issued At") issuedAt = new Date(value).getTime()
-      if (key === "Expiration Time") expirationTime = new Date(value).getTime()
-      if (key === "Not Before") notBefore = new Date(value).getTime()
-      if (key === "Request ID") requestId = value
-    })
-
-    // parse additional resources
-    const resourcesMatch = /Resources:\s*\n((?:- [^\n]*\n*)+)/g.exec(body)
-    if (resourcesMatch?.length) {
-      resources = []
-      const resourcesList = resourcesMatch[1]
-      const resourceMatches = resourcesList.matchAll(/- ([^\n]*)\n?/g)
-      for (const resource of resourceMatches) {
-        resources.push(resource[1])
+    // parse fields, then resources, which are always last
+    const fields = new Map<string, string>()
+    let resources: string[] | undefined
+    for (const line of body.replace(/^\n|\n$/g, "").split("\n")) {
+      if (resources) {
+        if (!line.startsWith("- ")) throw new Error()
+        resources.push(line.slice(2))
+      } else if (line === "Resources:") {
+        resources = []
+      } else {
+        const separatorIndex = line.indexOf(": ")
+        const key = line.slice(0, separatorIndex)
+        const value = line.slice(separatorIndex + 2)
+        if (separatorIndex === -1 || !FIELDS.includes(key) || fields.has(key) || !value)
+          throw new Error()
+        fields.set(key, value)
       }
     }
+
+    if (resources?.length === 0) throw new Error()
+
+    const uri = fields.get("URI")
+    const nonce = fields.get("Nonce")
 
     // missing important fields
     if (!domain || !address || !uri || !nonce || !chainName) throw new Error()
@@ -117,14 +130,14 @@ export const parseMessage = (message: string): SiwsMessage => {
       address,
       statement,
       uri,
-      version,
+      version: fields.get("Version"),
       nonce,
       chainName,
-      chainId,
-      expirationTime,
-      issuedAt,
-      notBefore,
-      requestId,
+      chainId: fields.get("Chain ID"),
+      expirationTime: parseDate(fields.get("Expiration Time")),
+      issuedAt: parseDate(fields.get("Issued At")),
+      notBefore: parseDate(fields.get("Not Before")),
+      requestId: fields.get("Request ID"),
       resources,
     })
   } catch (e) {

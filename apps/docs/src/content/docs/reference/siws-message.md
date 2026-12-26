@@ -24,15 +24,17 @@ const humanReadableMessage = siwsMessage.prepareMessage()
 - `address`: Substrate address signing the message.
 - `uri`: RFC 3986 URI referring to the resource that is the subject of the signing.
 - `nonce`: Randomized token used to prevent replay attacks.
-- `statement` (optional): Human-readable ASCII assertion that the user will sign, and it must not contain `\n`.
+- `statement` (optional): Human-readable ASCII assertion that the user will sign. It can have line breaks, but no blank lines.
 - `chainName` (Optional): Will appear as _sign in with your {{chainName}} account:_
 - `chainId` (Optional): Identifier for chain-specific applications
 - `version` (Optional): SIWS message version. Defaults to the current version (`1.0.0`).
 - `expirationTime` (Optional): Timestamp that indicates when the signed authentication message is no longer valid.
 - `issuedAt` (Optional): Timestamp of the current time.
-- `notBefore` (Optional): Timestamp before which the signed authentication message is not yet valid.
+- `notBefore` (Optional): Timestamp before which the signed authentication message is not yet valid. `verifySIWS` rejects the message until then.
 - `requestId` (Optional): System-specific identifier that may be used to uniquely refer to the sign-in request. Must not contain newlines.
 - `resources` (Optional): List of URI references the user is authorizing as part of the sign-in.
+
+The other text values, including `resources`, can't contain line breaks. `prepareMessage()` throws if one does.
 
 ## `SiwsMessage` Methods
 
