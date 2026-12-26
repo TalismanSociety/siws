@@ -128,7 +128,8 @@ const verifySingle = (
           ? verifySr25519(message, inner, publicKey)
           : verifyEcdsa("blake2")(message, inner, publicKey) ||
             verifyEcdsa("keccak")(message, inner, publicKey)
-    return { crypto: isValid ? type : "none", isValid }
+    if (isValid) return { crypto: type, isValid }
+    // raw ecdsa signatures can also start with one of these bytes, so try them unprefixed below
   }
 
   for (const [crypto, verify] of VERIFIERS) {
