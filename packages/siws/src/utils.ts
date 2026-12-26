@@ -1,3 +1,4 @@
+import { publicKeyToAccountId } from "./crypto/accountId.js"
 import { hexToU8a, isHex, u8aEq, u8aToHex } from "./crypto/bytes.js"
 import { decodeSs58Address, encodeSs58Address } from "./crypto/ss58.js"
 import { verifySignature } from "./crypto/verify.js"
@@ -20,8 +21,7 @@ export const verifySIWS = async (
 
   // the message can name any address, only the signer's is proven by the signature
   const messageAddress = Address.fromSs58(siwsMessage.address)
-  const signerAddress = Address.fromSs58(address)
-  if (!messageAddress || !signerAddress || !messageAddress.isEqual(signerAddress))
+  if (!messageAddress || !u8aEq(messageAddress.bytes, publicKeyToAccountId(verification.publicKey)))
     throw new Error("SIWS Error: Address does not match the signed message.")
 
   return siwsMessage
