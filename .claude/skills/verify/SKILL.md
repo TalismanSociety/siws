@@ -25,7 +25,7 @@ Read the matching file in [`features/`](features/README.md) before you drive a f
 ## Isolation: one container per checkout
 
 - The container is named `siws-verify-<checkout folder>-<hash of the checkout path>`. Each one has its own ports, browser, wallet, cookies and build, so any number of worktrees can run at the same time.
-- The container gets a copy of the files that Git tracks or would add, without ignored files, `.env*` or `.dev.vars*`. The checkout itself is not mounted, so a run cannot read your local secrets or write to your `dist` or `node_modules`. It creates its own `JWT_SECRET`.
+- The container gets a copy of the files that Git tracks or would add, without ignored files, `.env*`, `.dev.vars*` or `.npmrc`. The checkout itself is not mounted, so a run cannot read your local secrets or write to your `dist` or `node_modules`. It creates its own `JWT_SECRET`.
 - The image holds the tools and `node_modules`. Its tag is a hash of the lockfile, the package manifests and `container/`, so worktrees with the same dependencies share one image. No Docker volume is created.
 - One run per checkout at a time. `up` refuses to start when the checkout's container exists.
 

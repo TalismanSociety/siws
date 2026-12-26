@@ -88,11 +88,12 @@ source_tar() {
   local file
   (
     cd "$ROOT"
-    git ls-files -coz --exclude-standard -- . ':!.claude' ':!**/.env*' ':!**/.dev.vars*' |
+    git ls-files -coz --exclude-standard -- . ':!.claude' \
+      ':(exclude,glob)**/.env*' ':(exclude,glob)**/.dev.vars*' ':(exclude,glob)**/.npmrc' |
       while IFS= read -r -d '' file; do
-        # Git still lists deleted files
-        if [[ -e "$file" || -L "$file" ]]; then printf '%s\0' "$file"; fi
-      done | COPYFILE_DISABLE=1 tar --format ustar --null -T - -cf -
+        # Git still lists files that were deleted or replaced by a folder
+        if [[ -f "$file" || -L "$file" ]]; then printf '%s\0' "$file"; fi
+      done | COPYFILE_DISABLE=1 tar --no-recursion --format ustar --null -T - -cf -
   )
 }
 
