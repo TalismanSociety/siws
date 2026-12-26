@@ -47,6 +47,38 @@ describe("parseMessage", () => {
     expect((parsed as unknown as { azeroId?: string }).azeroId).toBeUndefined()
   })
 
+  it.each([
+    ["requestId", { requestId: "order: 42" }],
+    ["nonce", { nonce: "a: b: c" }],
+    ["chainId", { chainId: "namespace: 0" }],
+  ])("should keep the whole %s when it contains a colon and a space", (_, params) => {
+    const parsed = parseMessage(new SiwsMessage({ ...validParams, ...params }).prepareMessage())
+    expect(parsed).toMatchObject(params)
+  })
+
+  it("should keep a chain id of 0", () => {
+    const message = new SiwsMessage({ ...validParams, chainId: 0 }).prepareMessage()
+    expect(message).toContain("\nChain ID: 0\n")
+    expect(parseMessage(message).chainId).toBe("0")
+  })
+
+  it.each(["Issued At", "Expiration Time", "Not Before"])(
+    "should throw error when %s is not a date",
+    field => {
+      const message = validSiwsMessage
+        .prepareMessage()
+        .replace(new RegExp(`${field}: .*`), `${field}: garbage`)
+      expect(() => parseMessage(message)).toThrow("SIWS Error: Invalid SIWS message.")
+    },
+  )
+
+  it("should throw error when there are more sections than a message can have", () => {
+    const message = validSiwsMessage.prepareMessage()
+    expect(() => parseMessage(`${message}\n\nNonce: other`)).toThrow(
+      "SIWS Error: Invalid SIWS message.",
+    )
+  })
+
   // TODO: allow ethereum address
   // it("should throw an error if address is invalid", () => {
   //   const invalidParams = { ...validParams, address: "invalid" }

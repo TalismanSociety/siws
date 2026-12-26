@@ -11,7 +11,8 @@ try {
   const siwsMessage = await verifySIWS(message, signature, address)
   console.log(siwsMessage.nonce)
 } catch (e) {
-  // not a valid SIWS message, or the signature or address doesn't match
+  // not a valid SIWS message, expired, not valid yet,
+  // or the signature or address doesn't match
 }
 ```
 

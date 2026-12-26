@@ -59,6 +59,7 @@ export const parseMessage = (message: string): SiwsMessage => {
     let resources: string[] | undefined
 
     const sections = message.split("\n\n")
+    if (sections.length > 3) throw new Error()
     const firstSection = sections[0]
     const body = sections[2] ?? sections[1]
 
@@ -87,7 +88,10 @@ export const parseMessage = (message: string): SiwsMessage => {
     // parse uri, nonce, chain id, issued at, expiration time
     const bodyLines = body.split("\n")
     bodyLines.forEach(line => {
-      const [key, value] = line.split(": ")
+      const separatorIndex = line.indexOf(": ")
+      if (separatorIndex === -1) return
+      const key = line.slice(0, separatorIndex)
+      const value = line.slice(separatorIndex + 2)
       if (key === "URI") uri = value
       if (key === "Version") version = value
       if (key === "Nonce") nonce = value

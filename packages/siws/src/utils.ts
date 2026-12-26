@@ -24,6 +24,10 @@ export const verifySIWS = async (
   if (!messageAddress || !signerAddress || !messageAddress.isEqual(signerAddress))
     throw new Error("SIWS Error: Address does not match the signed message.")
 
+  const { notBefore } = siwsMessage
+  if (notBefore != null && new Date(notBefore).getTime() > Date.now())
+    throw new Error("SIWS Error: message is not valid yet!")
+
   return siwsMessage
 }
 

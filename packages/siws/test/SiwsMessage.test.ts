@@ -108,6 +108,30 @@ on two lines`,
       )
     })
 
+    it.each([
+      ["domain", { domain: "siws.xyz\nother.xyz" }],
+      ["address", { address: `${VALID_ADDRESS}\n` }],
+      ["statement", { statement: "Hello\n\nURI: https://other.xyz\nNonce: other" }],
+      ["uri", { uri: "https://siws.xyz\nNonce: other" }],
+      ["nonce", { nonce: "123\nNonce: other" }],
+      ["chainName", { chainName: "Polkadot\nother" }],
+      ["chainId", { chainId: "polkadot\nNonce: other" }],
+      ["resources", { resources: ["https://siws.xyz/\nNonce: other"] }],
+    ])("should throw error if %s contains newlines", (field, params) => {
+      expect(() => new SiwsMessage({ ...validParams, ...params })).toThrow(
+        `SIWS Error: ${field} must not contain newlines`,
+      )
+    })
+
+    it.each(["issuedAt", "expirationTime", "notBefore"])(
+      "should throw error if %s is NaN",
+      field => {
+        expect(() => new SiwsMessage({ ...validParams, [field]: Number.NaN })).toThrow(
+          `SIWS Error: ${field} is not a valid date`,
+        )
+      },
+    )
+
     it("should throw error if resources are not valid URIs", () => {
       const invalidParams = {
         ...validParams,
