@@ -157,6 +157,10 @@ describe("verifySignature", () => {
       const accountEndingWithAddress = concatBytes(new Uint8Array(12), hexToU8a(address))
 
       expect(verifySignature("hello", signature, address).isValid).toEqual(true)
+      for (const recoveryByte of [29, 30])
+        expect(verifySignature("hello", signature.with(64, recoveryByte), address).isValid).toEqual(
+          false,
+        )
       expect(verifySignature("hello", signature, uncompressedKey).isValid).toEqual(false)
       expect(verifySignature("hello", signature, accountEndingWithAddress).isValid).toEqual(false)
     })
