@@ -9,9 +9,10 @@
  * DO NOT USE THIS MNEMONIC IN PRODUCTION.
  *
  * - sigRaw: pair.sign(message)
- * - sigWrapped: pair.sign(u8aWrapBytes(message)) — how extensions sign `signRaw` payloads
- * - sigWrappedWithType: pair.sign(u8aWrapBytes(message), { withType: true }) — 65-byte
- *   type-prefixed MultiSignature, byte-for-byte what polkadot-js extension / Talisman emit
+ * - sigWrapped: pair.sign(u8aWrapBytes(message)) — what the polkadot-js, Talisman and SubWallet
+ *   extensions return from `signRaw`, without a type prefix
+ * - sigWrappedWithType: pair.sign(u8aWrapBytes(message), { withType: true }) — MultiSignature
+ *   with a leading type byte, for signers that opt into it
  */
 
 export interface SchemeVector {
