@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+# Runs the SIWS demo, docs and library in one Docker container per checkout, and drives them.
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+usage: verify <command>
+  up                     build the image, start this checkout's container, build and serve the current source
+  doctor                 read-only health check
+  down                   remove the container, keep the evidence
+  evidence               print this run's evidence folder, valid on the host and in the container
+  sync                   rebuild the container's app from the checkout if a file changed
+  open <path>            sync, open a path of the demo in the browser, wait until it is usable
+  ab <args>              agent-browser in the container
+  wallet show            the test wallet's settings and the sign requests it received
+  wallet reset           back to the default settings: installed, Alice and Bob, approves everything
+  wallet accounts <list> comma-separated: alice, bob, alice-ed25519, alice-ecdsa, alith. "" for none
+  wallet connect <how>   approve | reject | ask
+  wallet sign <how>      approve | reject | ask | wrong-key | unsupported
+  wallet answer <how>    approve | reject the request that "ask" holds
+  wallet installed <how> yes | no, from the next page load
+  consumer < script.mjs  sync, pack and install the library in an empty npm project, run the script there
+  exec <cmd>             any command in the container, from its copy of the repo
+USAGE
+}
+
+SKILL=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+ROOT=$(git -C "$SKILL" rev-parse --show-toplevel)
+folder=$(basename "$ROOT" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-')
+NAME="siws-verify-$folder-$(printf %s "$ROOT" | git hash-object --stdin | cut -c1-8)"
+
+fail() {
+  echo "FAIL $*" >&2
+  exit 1
+}
+
+label() { docker inspect -f "{{index .Config.Labels \"siws-verify.$1\"}}" "$NAME" 2>/dev/null; }
+
+# ID of this checkout's container, running or not, or nothing. Fails when Docker does not answer.
+find_container() {
+  local id
+  id=$(docker ps -aq --filter "name=^$NAME\$") || return 1
+  [[ -z "$id" || "$(label checkout)" == "$ROOT" ]] || fail "$NAME was not started by this checkout"
+  echo "$id"
+}
+
+require_up() {
+  local id
+  id=$(find_container)
+  [[ -n "$id" && "$(docker inspect -f '{{.State.Running}}' "$id")" == true ]] ||
+    fail "$NAME is not running. Run: verify down, then verify up"
+}
+
+in_container() { docker exec -i "$NAME" "$@"; }
+
+CONTEXT=""
+STARTING="" # ID of the container that `up` started, until it is ready
+EVIDENCE=""
+cleanup() {
+  [[ -z "$CONTEXT" ]] || rm -rf "$CONTEXT"
+  [[ -z "$STARTING" ]] || {
+    docker rm -f "$STARTING" >/dev/null
+    echo "FAIL up failed, removed $NAME. Logs are in $EVIDENCE/logs" >&2
+  }
+}
+trap cleanup EXIT
+
+# The image holds the tools and node_modules. Its tag is a hash of what they are built from, so checkouts with the same
+# dependencies share one image. Sets IMAGE and CONTEXT.
+stage_image() {
+  local file
+  [[ -z "$CONTEXT" ]] || rm -rf "$CONTEXT"
+  CONTEXT=$(mktemp -d)
+  cp "$SKILL"/container/* "$CONTEXT/"
+  while IFS= read -r file; do
+    [[ -f "$ROOT/$file" ]] || continue
+    mkdir -p "$CONTEXT/manifests/$(dirname "$file")"
+    cp "$ROOT/$file" "$CONTEXT/manifests/$file"
+  done < <(git -C "$ROOT" ls-files -co --exclude-standard -- \
+    package.json 'apps/*/package.json' 'packages/*/package.json' pnpm-lock.yaml pnpm-workspace.yaml)
+  IMAGE="siws-verify:$(cd "$CONTEXT" && { id -u && id -g && find . -type f | LC_ALL=C sort | while IFS= read -r file; do
+    echo "$file $(git hash-object --no-filters "$file")"
+  done; } | git hash-object --stdin | cut -c1-12)"
+}
+
+# Tar of the checkout as Git sees it: committed and new files, without ignored ones or local secrets
+source_tar() {
+  local file
+  (
+    cd "$ROOT"
+    git ls-files -coz --exclude-standard -- . ':!.claude' \
+      ':(exclude,glob)**/.env*' ':(exclude,glob)**/.dev.vars*' ':(exclude,glob)**/.npmrc' |
+      while IFS= read -r -d '' file; do
+        # Git still lists files that were deleted or replaced by a folder
+        if [[ -f "$file" || -L "$file" ]]; then printf '%s\0' "$file"; fi
+      done | COPYFILE_DISABLE=1 tar --no-recursion --format ustar --null -T - -cf -
+  )
+}
+
+sync() {
+  stage_image
+  [[ "$(docker inspect -f '{{.Config.Image}}' "$NAME")" == "$IMAGE" ]] ||
+    fail "dependencies or container/ files changed since up. Run: verify down, then verify up"
+  source_tar | in_container /opt/verify/sync.sh
+}
+
+up() {
+  local id pnpm_version
+  id=$(find_container)
+  [[ -z "$id" ]] || fail "$NAME already exists and another run may be using it. Leave it alone unless it is yours"
+
+  stage_image
+  if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    echo "building $IMAGE, about a minute"
+    pnpm_version=$(sed -nE 's/.*"packageManager": "pnpm@([^"+]+).*/\1/p' "$ROOT/package.json")
+    docker build -q -t "$IMAGE" --label siws-verify=image --build-arg PNPM_VERSION="$pnpm_version" \
+      --build-arg HOST_UID="$(id -u)" --build-arg HOST_GID="$(id -g)" "$CONTEXT" >/dev/null
+  fi
+
+  EVIDENCE="$SKILL/evidence/$(date +%Y%m%d-%H%M%S)"
+  mkdir -p "$EVIDENCE/logs"
+  STARTING=$(docker run -d --init --name "$NAME" --label "siws-verify.checkout=$ROOT" \
+    --label "siws-verify.evidence=$EVIDENCE" -e EVIDENCE="$EVIDENCE" -v "$EVIDENCE:$EVIDENCE" "$IMAGE")
+  open /
+  STARTING=""
+  echo "ready: $NAME, evidence in $EVIDENCE"
+}
+
+open() {
+  sync >&2
+  in_container agent-browser open "http://localhost:5173$1" >/dev/null
+  # a click on server-rendered HTML is lost until React hydrates it. The docs do not use React
+  [[ "$1" == /docs* ]] ||
+    in_container agent-browser wait --fn \
+      "Object.keys(document.body).some(key => key.startsWith('__reactFiber'))" >/dev/null
+  in_container agent-browser get url
+}
+
+wallet() {
+  local call
+  case "${1:-}" in
+  show | reset) call="$1()" ;;
+  accounts | answer) call="$1('${2-}')" ;;
+  connect | sign | installed) call="set('$1', '${2-}')" ;;
+  *) usage >&2 && exit 2 ;;
+  esac
+  in_container agent-browser eval "siwsVerifyWallet.$call"
+}
+
+command="${1:-}"
+[[ $# -eq 0 ]] || shift
+case "$command" in
+evidence | sync | open | ab | wallet | consumer | exec | doctor) require_up ;;
+esac
+
+case "$command" in
+up) up ;;
+down)
+  id=$(find_container)
+  [[ -n "$id" ]] || { echo "nothing to remove, $NAME does not exist" && exit 0; }
+  evidence=$(label evidence)
+  docker rm -f "$id" >/dev/null
+  echo "removed $NAME, evidence kept in $evidence"
+  ;;
+doctor)
+  echo "OK   $NAME is running"
+  stage_image
+  [[ "$(docker inspect -f '{{.Config.Image}}' "$NAME")" == "$IMAGE" ]] ||
+    fail "image is outdated. Run: verify down, then verify up"
+  echo "OK   image matches the dependencies"
+  source_tar | in_container /opt/verify/doctor.sh
+  ;;
+evidence) label evidence ;;
+sync)
+  sync
+  echo "the container serves the current source"
+  ;;
+open) open "${1:-/}" ;;
+ab) in_container agent-browser "$@" ;;
+wallet) wallet "$@" ;;
+consumer)
+  sync >&2
+  in_container /opt/verify/consumer.sh
+  ;;
+exec) in_container "$@" ;;
+*) usage >&2 && exit 2 ;;
+esac
