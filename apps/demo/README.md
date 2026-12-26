@@ -53,7 +53,7 @@ $ pnpm --filter siws-demo deploy
 
 ## Documentation
 
-Check out our [full guide](https://siws-docs.pages.dev/) on how to implement SIWS into your dapp!
+Check out our [full guide](https://siws.xyz/docs/) on how to implement SIWS into your dapp!
 
 ## Support
 

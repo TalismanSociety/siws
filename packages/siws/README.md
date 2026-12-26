@@ -63,10 +63,15 @@ const handleSignIn = async () => {
 
   // get the injector so we can sign the message
   const injectedExtension = await web3FromSource(account.meta.source)
-  const signed = await siws.sign(injectedExtension)
+  const message = siws.prepareMessage()
+  const { signature } = await injectedExtension.signer.signRaw({
+    address: account.address,
+    data: message,
+    type: "payload",
+  })
 
   // api to sign in with backend
-  await signIn(signed)
+  await signIn({ message, signature, address: account.address })
 }
 ```
 
@@ -77,9 +82,13 @@ const handleSignIn = async () => {
 import { verifySIWS } from "@talismn/siws"
 
 // 2. backend handler to handle sign in request
-const handleSignInRequest = ({ signature, message, address }) => {
+const handleSignInRequest = async ({ signature, message, address }) => {
   // verify that signature is valid
   const siwsMessage = await verifySIWS(message, signature, address)
+
+  // the message must use the nonce you issued for this session, and be meant for your site
+  if (siwsMessage.nonce !== expectedNonce) throw new Error("Invalid nonce!")
+  if (siwsMessage.domain !== "localhost") throw new Error("Wrong domain!")
 
   // ... user has proven ownership of address and hence authenticated!
 }
@@ -87,6 +96,7 @@ const handleSignInRequest = ({ signature, message, address }) => {
 
 ## Breaking changes
 
+- **`SiwsMessage.sign()` removed**: sign the `prepareMessage()` output with your wallet or library instead, as shown above.
 - **Azero ID removed**: the `azeroId` field, its rendering into the signed message, and the `SiwsMessage.verifyAzeroId()` method have been removed. Azero ID was never cryptographically authenticated (only the address is), so it must not be trusted as an identity — resolve it yourself after verification if you need it. Remove `azeroId` from any `SiwsMessage` construction. Messages signed by older clients that still contain a `(name.azero)` line remain **verifiable**: the line is tolerated on parse and ignored.
 
 ## Documentation
