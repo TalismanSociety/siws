@@ -40,6 +40,10 @@ export const parseJson = (json: string): SiwsMessage | undefined => {
   }
 }
 
+// Date also reads free text, such as "garbage 2030"
+const parseDate = (value: string): number =>
+  /^\d{4}-\d{2}-\d{2}T/.test(value) ? new Date(value).getTime() : Number.NaN
+
 export const parseMessage = (message: string): SiwsMessage => {
   // In case a valid JSON message is passed
   try {
@@ -72,7 +76,7 @@ export const parseMessage = (message: string): SiwsMessage => {
     const domain = introLineParts[0]
 
     if (introLineParts[1].length === 8) throw new Error()
-    const chainName = introLineParts[1].replace(" account:", "")
+    const chainName = introLineParts[1].replace(/ account:$/, "")
 
     // parse address
     const address = headers[1]
@@ -89,16 +93,20 @@ export const parseMessage = (message: string): SiwsMessage => {
     const bodyLines = body.split("\n")
     bodyLines.forEach(line => {
       const separatorIndex = line.indexOf(": ")
-      if (separatorIndex === -1) return
+      if (separatorIndex === -1) {
+        // only a resource, the resources heading or a trailing newline can have no key and value
+        if (line === "" || line === "Resources:" || line.startsWith("- ")) return
+        throw new Error()
+      }
       const key = line.slice(0, separatorIndex)
       const value = line.slice(separatorIndex + 2)
       if (key === "URI") uri = value
       if (key === "Version") version = value
       if (key === "Nonce") nonce = value
       if (key === "Chain ID") chainId = value
-      if (key === "Issued At") issuedAt = new Date(value).getTime()
-      if (key === "Expiration Time") expirationTime = new Date(value).getTime()
-      if (key === "Not Before") notBefore = new Date(value).getTime()
+      if (key === "Issued At") issuedAt = parseDate(value)
+      if (key === "Expiration Time") expirationTime = parseDate(value)
+      if (key === "Not Before") notBefore = parseDate(value)
       if (key === "Request ID") requestId = value
     })
 

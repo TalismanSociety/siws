@@ -56,6 +56,26 @@ describe("parseMessage", () => {
     expect(parsed).toMatchObject(params)
   })
 
+  it("should keep a chain name that contains the text closing the first line", () => {
+    const chainName = "My account: Test"
+    const message = new SiwsMessage({ ...validParams, chainName }).prepareMessage()
+    expect(parseMessage(message).chainName).toBe(chainName)
+  })
+
+  it.each([
+    ["a value continues on a second line", "Nonce: 1234567890\nother"],
+    ["a field has no value", "Nonce: 1234567890\nExpiration Time:"],
+    ["a field has no space", "Nonce: 1234567890\nExpiration Time:2020-01-01T00:00:00.000Z"],
+  ])("should throw error when %s", (_, lines) => {
+    const message = validSiwsMessage.prepareMessage().replace(/Nonce: .*/, lines)
+    expect(() => parseMessage(message)).toThrow("SIWS Error: Invalid SIWS message.")
+  })
+
+  it("should accept a trailing newline", () => {
+    const message = validSiwsMessage.prepareMessage()
+    expect(parseMessage(`${message}\n`).asJson).toStrictEqual(parseMessage(message).asJson)
+  })
+
   it("should keep a chain id of 0", () => {
     const message = new SiwsMessage({ ...validParams, chainId: 0 }).prepareMessage()
     expect(message).toContain("\nChain ID: 0\n")
@@ -63,12 +83,15 @@ describe("parseMessage", () => {
   })
 
   it.each(["Issued At", "Expiration Time", "Not Before"])(
-    "should throw error when %s is not a date",
+    "should throw error when %s is not an ISO 8601 date",
     field => {
-      const message = validSiwsMessage
-        .prepareMessage()
-        .replace(new RegExp(`${field}: .*`), `${field}: garbage`)
-      expect(() => parseMessage(message)).toThrow("SIWS Error: Invalid SIWS message.")
+      // JavaScript reads "garbage 2030" as the year 2030
+      for (const value of ["garbage", "garbage 2030"]) {
+        const message = validSiwsMessage
+          .prepareMessage()
+          .replace(new RegExp(`${field}: .*`), `${field}: ${value}`)
+        expect(() => parseMessage(message)).toThrow("SIWS Error: Invalid SIWS message.")
+      }
     },
   )
 

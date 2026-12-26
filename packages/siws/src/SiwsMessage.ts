@@ -181,7 +181,7 @@ export class SiwsMessage {
       resources: this.resources?.join(""),
     }
     for (const [field, value] of Object.entries(singleLineFields))
-      if (String(value).includes("\n"))
+      if (/[\r\n]/.test(String(value)))
         throw new Error(`SIWS Error: ${field} must not contain newlines`)
 
     if (this.issuedAt != null) {

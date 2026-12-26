@@ -111,6 +111,7 @@ on two lines`,
     it.each([
       ["domain", { domain: "siws.xyz\nother.xyz" }],
       ["address", { address: `${VALID_ADDRESS}\n` }],
+      ["statement", { statement: "Hello\rWorld" }],
       ["statement", { statement: "Hello\n\nURI: https://other.xyz\nNonce: other" }],
       ["uri", { uri: "https://siws.xyz\nNonce: other" }],
       ["nonce", { nonce: "123\nNonce: other" }],
