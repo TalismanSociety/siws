@@ -37,8 +37,9 @@ export const verifySignIn = createServerFn({ method: "POST" })
     const nonce = getCookie("siws-nonce")
     if (!nonce) throw new Error("Invalid session! Please try again.")
 
-    // use each nonce for a single attempt. The browser forgets it here, but a copied cookie would
-    // still work: in production, also store nonces on the server and delete them once used.
+    // use each nonce for a single attempt. This only makes the browser forget it: simultaneous
+    // requests or a copied cookie can still reuse it. In production, also store nonces on the
+    // server and delete them once used.
     deleteCookie("siws-nonce", { path: "/" })
 
     // verify that signature is valid
@@ -72,7 +73,7 @@ export const getProtectedText = createServerFn({ method: "POST" })
     if (!data.jwtToken) throw new Error("You are not logged in!")
 
     try {
-      await jwtVerify(data.jwtToken, getJwtKey())
+      await jwtVerify(data.jwtToken, getJwtKey(), { requiredClaims: ["exp"] })
     } catch {
       throw new Error("You are not logged in!")
     }
