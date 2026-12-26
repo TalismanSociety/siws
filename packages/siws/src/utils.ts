@@ -1,11 +1,11 @@
-import { hexToU8a, isHex, u8aToHex } from "./crypto/bytes.js"
+import { hexToU8a, isHex, u8aEq, u8aToHex } from "./crypto/bytes.js"
 import { decodeSs58Address, encodeSs58Address } from "./crypto/ss58.js"
 import { verifySignature } from "./crypto/verify.js"
 import { parseMessage } from "./parseMessage.js"
 
 /**
- * A util function that verifies that the `message` is signed by the `address` and matches the `signature`,
- * and returns a parsed SiwsMessage instance if the signature is valid.
+ * A util function that verifies that the `message` is signed by the `address` it names and matches the
+ * `signature`, and returns a parsed SiwsMessage instance if the signature is valid.
  */
 export const verifySIWS = async (
   message: string,
@@ -16,7 +16,15 @@ export const verifySIWS = async (
 
   if (!verification?.isValid) throw new Error("SIWS Error: Invalid signature.")
 
-  return parseMessage(message)
+  const siwsMessage = parseMessage(message)
+
+  // the message can name any address, only the signer's is proven by the signature
+  const messageAddress = Address.fromSs58(siwsMessage.address)
+  const signerAddress = Address.fromSs58(address)
+  if (!messageAddress || !signerAddress || !messageAddress.isEqual(signerAddress))
+    throw new Error("SIWS Error: Address does not match the signed message.")
+
+  return siwsMessage
 }
 
 /**
@@ -58,7 +66,7 @@ export class Address {
   }
 
   isEqual(other: Address): boolean {
-    return this.bytes.every((byte, index) => byte === other.bytes[index])
+    return u8aEq(this.bytes, other.bytes)
   }
 
   /* to generic address if chain is not provided */
