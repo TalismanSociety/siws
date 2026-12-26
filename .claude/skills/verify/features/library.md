@@ -18,12 +18,12 @@ A developer installs `@talismn/siws`, builds a sign-in message for their user, a
 
 Preconditions:
 
-- `$V doctor` exits 0. The browser is not used.
+- `"$V" doctor` exits 0. The browser is not used.
 
-- **Verify and reject.** Run this script. It prints one line per account, all `true`, and exits 0. An `AssertionError` is a finding.
+- **Verify and reject.** Run this script. It prints `ok` for each of the five accounts and exits 0. An `AssertionError` is a finding.
 
 ```bash
-$V consumer <<'JS' | tee "$E/library-verify.txt"
+"$V" consumer <<'JS' >"$E/library-verify.txt" && cat "$E/library-verify.txt"
 import assert from "node:assert/strict"
 import { parseMessage, SiwsMessage, verifySIWS } from "@talismn/siws"
 import { accounts, signRaw } from "/opt/verify/keys.mjs"
@@ -37,6 +37,7 @@ for (const [key, { address }] of Object.entries(accounts)) {
   const signature = signRaw(key, message)
   const verified = await verifySIWS(message, signature, address)
   assert.equal(verified.nonce, "n1")
+  assert.equal(verified.address, address)
   assert.equal(parseMessage(message).statement, "Welcome!")
 
   const invalid = { message: "SIWS Error: Invalid signature." }
@@ -52,17 +53,18 @@ for (const [key, { address }] of Object.entries(accounts)) {
   const briefSignature = signRaw(key, brief)
   await new Promise(resolve => setTimeout(resolve, 60))
   await assert.rejects(verifySIWS(brief, briefSignature, address), { message: "SIWS Error: Invalid SIWS message." })
-  console.log(key, verified.address === address)
+  console.log(`${key} ok`)
 }
 JS
 ```
 
 - **Addresses.** Run the script in [`SKILL.md`](../SKILL.md#library). It prints `15oF4uVJwmo4TdGW7VfQxNLavjCXviqxT9S1MgbjMNHr6Sp5`.
-- **Package.** Run `cat "$E/package-files.txt"` after any `$V consumer`. It lists only `package.json`, `README.md`, `LICENSE` and files under `dist/`.
+- **Package.** Run `cat "$E/package-files.txt"` after any `"$V" consumer`. It lists only `package.json`, `README.md`, `LICENSE` and files under `dist/`.
 
 ## Gotchas
 
 - An expired message is reported as `Invalid SIWS message.`, not as expired. Its `cause` holds the precise error.
 - `verifySIWS` does not check the nonce or the domain. That is the caller's job, so a wrong one is not a finding here.
+- Do not pipe `consumer` into another command: the pipe hides a failed exit code.
 - The packed version is `0.0.0-verify`, because the release sets the real one.
 - The script sees only the library's declared dependencies. An import error for `@noble/*` or `@scure/*` is a real packaging bug.

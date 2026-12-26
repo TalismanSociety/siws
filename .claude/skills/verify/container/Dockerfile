@@ -33,5 +33,5 @@ WORKDIR /app
 COPY --chown=$HOST_UID:$HOST_GID manifests/ ./
 RUN pnpm install --frozen-lockfile && rm -rf /verify/.cache /verify/.local/share/pnpm
 
-COPY sync.sh doctor.sh consumer.sh /opt/verify/
+COPY apply-source.sh sync.sh doctor.sh consumer.sh /opt/verify/
 CMD ["sleep", "infinity"]

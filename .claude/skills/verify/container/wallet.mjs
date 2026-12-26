@@ -28,6 +28,9 @@ const injectedAccounts = () =>
     const { name, address, type } = accounts[key]
     return { name, address, type }
   })
+const notifySubscribers = () => {
+  for (const callback of subscribers) callback(injectedAccounts())
+}
 
 let pending
 /** Resolves once the user approves. With "ask", that is when `verify wallet answer` runs. */
@@ -80,7 +83,10 @@ if (location.protocol.startsWith("http")) {
   window.siwsVerifyWallet = {
     show: () => ({ ...read(), pending: !!pending }),
     reset: () => {
+      pending?.("reject")
+      pending = undefined
       localStorage.removeItem(STORAGE_KEY)
+      notifySubscribers()
       return "ok"
     },
     set: (name, value) => {
@@ -95,7 +101,7 @@ if (location.protocol.startsWith("http")) {
       if (unknown)
         throw new Error(`unknown account ${unknown}, use: ${Object.keys(accounts).join(", ")}`)
       write({ accounts: keys })
-      for (const callback of subscribers) callback(injectedAccounts())
+      notifySubscribers()
       return "ok"
     },
     answer: decision => {

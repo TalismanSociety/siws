@@ -20,16 +20,16 @@ The documentation is a static site served by the demo's Worker under `/docs/`. L
 
 Preconditions:
 
-- `$V doctor` exits 0. The wallet is not used.
+- `"$V" doctor` exits 0. The wallet is not used.
 
-- **From the demo.** Run `$V open /`, then `$V ab get attr "main a[target=_blank]" href`. It prints `/docs/`.
-- **Home.** Run `$V open /docs/`, then `$V ab find role link click --name "Read Docs"` and `$V ab wait --fn "location.pathname === '/docs/getstarted/overview/'"`. `$V ab get text h1` prints `Overview`.
-- **Navigate.** Run `$V ab find role link click --name "Quickstart" --exact` and `$V ab wait --fn "location.pathname === '/docs/getstarted/quickstart/'"`. `$V ab get text h1` prints `Quickstart`.
-- **Search.** Run `$V ab find role button click --name "Search"`, `$V ab wait "dialog[open] input"`, `$V ab fill "dialog[open] input" "personal_sign"` and `$V ab wait .pagefind-ui__result-link`. `$V ab get text .pagefind-ui__results` lists the `SiwsMessage` page.
-- **Old links.** Run `$V exec curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" -H "Host: docs.siws.xyz" "http://localhost:5173/reference/address/?a=1"`. It prints `301 https://siws.xyz/docs/reference/address/?a=1`.
-- **Proof.** Run `$V ab screenshot --full "$E/docs-<page>.png"` on each page that changed.
+- **From the demo.** Run `"$V" open /`, then `"$V" ab get attr "main a[target=_blank]" href`. It prints `/docs/`.
+- **Home.** Run `"$V" open /docs/`, then `"$V" ab find role link click --name "Read Docs"` and `"$V" ab wait --fn "location.pathname === '/docs/getstarted/overview/'"`. `"$V" ab get text h1` prints `Overview`.
+- **Navigate.** Run `"$V" ab find role link click --name "Quickstart" --exact` and `"$V" ab wait --fn "location.pathname === '/docs/getstarted/quickstart/'"`. `"$V" ab get text h1` prints `Quickstart`.
+- **Search.** Run `"$V" ab find role button click --name "Search"`, `"$V" ab wait "dialog[open] input"`, `"$V" ab fill "dialog[open] input" "personal_sign"` and `"$V" ab wait .pagefind-ui__result-link`. `"$V" ab get text .pagefind-ui__results` lists the `SiwsMessage` page.
+- **Old links.** Run `"$V" exec curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" -H "Host: docs.siws.xyz" "http://localhost:5173/reference/address/?a=1"`. It prints `301 https://siws.xyz/docs/reference/address/?a=1`.
+- **Proof.** Run `"$V" ab screenshot --full "$E/docs-<page>.png"` on each page that changed.
 
 ## Gotchas
 
 - An unknown page under `/docs/` shows the demo's plain `Not Found`, not a docs page.
-- To drive the docs without losing the demo's state, use a second browser session: `$V ab --session docs open http://localhost:5173/docs/`. `$V open` always uses the default one.
+- To drive the docs without losing the demo's state, use a second browser session: `"$V" ab --session docs open http://localhost:5173/docs/`. `"$V" open` always uses the default one.

@@ -4,16 +4,16 @@ This directory is the maintained source for verifying what SIWS users see: visit
 
 ## Baseline preconditions
 
-- `$V up` reached `ready:` and `$V doctor` exits 0. `V` and `E` are set as in [`SKILL.md`](../SKILL.md).
-- `$V wallet reset` ran, so the wallet holds Alice and Bob and approves everything.
-- Never drive a container that this checkout's `$V up` did not start.
+- `"$V" up` reached `ready:` and `"$V" doctor` exits 0. `V` and `E` are set as in [`SKILL.md`](../SKILL.md).
+- `"$V" wallet reset` ran, so the wallet holds Alice and Bob and approves everything.
+- Never drive a container that this checkout's `"$V" up` did not start.
 
 ## Driving conventions
 
-- Every journey starts with `$V open /`, unless it says that it continues the previous one.
-- `click "<name>"` stands for `$V ab find role button click --name "<name>" --exact`.
-- `toast` stands for `$V ab wait "[role=region] li"`, then `$V ab get text "[role=region] li"`.
-- **Connect** stands for `$V open /`, click `Connect Wallet`, then `$V ab wait --text "Select an account"`.
+- Every journey starts with `"$V" open /`, unless it says that it continues the previous one.
+- `click "<name>"` stands for `"$V" ab find role button click --name "<name>" --exact`.
+- `toast` stands for `"$V" ab wait "[role=region] li"`, then `"$V" ab get text "[role=region] li"`.
+- **Connect** stands for `"$V" open /`, click `Connect Wallet`, then `"$V" ab wait --text "Select an account"`.
 
 ## Proof and skip reporting
 

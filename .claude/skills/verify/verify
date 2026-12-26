@@ -36,20 +36,40 @@ fail() {
 
 label() { docker inspect -f "{{index .Config.Labels \"siws-verify.$1\"}}" "$NAME" 2>/dev/null; }
 
+# ID of this checkout's container, running or not, or nothing. Fails when Docker does not answer.
+find_container() {
+  local id
+  id=$(docker ps -aq --filter "name=^$NAME\$") || return 1
+  [[ -z "$id" || "$(label checkout)" == "$ROOT" ]] || fail "$NAME was not started by this checkout"
+  echo "$id"
+}
+
 require_up() {
-  [[ "$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null)" == true ]] ||
+  local id
+  id=$(find_container)
+  [[ -n "$id" && "$(docker inspect -f '{{.State.Running}}' "$id")" == true ]] ||
     fail "$NAME is not running. Run: verify down, then verify up"
 }
 
 in_container() { docker exec -i "$NAME" "$@"; }
 
 CONTEXT=""
-trap '[[ -z "$CONTEXT" ]] || rm -rf "$CONTEXT"' EXIT
+STARTING="" # ID of the container that `up` started, until it is ready
+EVIDENCE=""
+cleanup() {
+  [[ -z "$CONTEXT" ]] || rm -rf "$CONTEXT"
+  [[ -z "$STARTING" ]] || {
+    docker rm -f "$STARTING" >/dev/null
+    echo "FAIL up failed, removed $NAME. Logs are in $EVIDENCE/logs" >&2
+  }
+}
+trap cleanup EXIT
 
 # The image holds the tools and node_modules. Its tag is a hash of what they are built from, so checkouts with the same
 # dependencies share one image. Sets IMAGE and CONTEXT.
 stage_image() {
   local file
+  [[ -z "$CONTEXT" ]] || rm -rf "$CONTEXT"
   CONTEXT=$(mktemp -d)
   cp "$SKILL"/container/* "$CONTEXT/"
   while IFS= read -r file; do
@@ -63,19 +83,30 @@ stage_image() {
   done; } | git hash-object --stdin | cut -c1-12)"
 }
 
+# Tar of the checkout as Git sees it: committed and new files, without ignored ones or local secrets
+source_tar() {
+  local file
+  (
+    cd "$ROOT"
+    git ls-files -coz --exclude-standard -- . ':!.claude' ':!**/.env*' ':!**/.dev.vars*' |
+      while IFS= read -r -d '' file; do
+        # Git still lists deleted files
+        if [[ -e "$file" || -L "$file" ]]; then printf '%s\0' "$file"; fi
+      done | COPYFILE_DISABLE=1 tar --format ustar --null -T - -cf -
+  )
+}
+
 sync() {
   stage_image
   [[ "$(docker inspect -f '{{.Config.Image}}' "$NAME")" == "$IMAGE" ]] ||
     fail "dependencies or container/ files changed since up. Run: verify down, then verify up"
-  # without this, docker would swallow the stdin meant for `consumer`
-  in_container /opt/verify/sync.sh </dev/null
+  source_tar | in_container /opt/verify/sync.sh
 }
 
 up() {
-  local evidence pnpm_version
-  docker info >/dev/null 2>&1 || fail "the Docker daemon is not reachable"
-  ! docker inspect "$NAME" >/dev/null 2>&1 ||
-    fail "$NAME already exists, another run may be using it. Run: verify doctor, or verify down if it is stale"
+  local id pnpm_version
+  id=$(find_container)
+  [[ -z "$id" ]] || fail "$NAME already exists and another run may be using it. Leave it alone unless it is yours"
 
   stage_image
   if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
@@ -85,24 +116,22 @@ up() {
       --build-arg HOST_UID="$(id -u)" --build-arg HOST_GID="$(id -g)" "$CONTEXT" >/dev/null
   fi
 
-  evidence="$SKILL/evidence/$(date +%Y%m%d-%H%M%S)"
-  mkdir -p "$evidence/logs"
-  docker run -d --init --name "$NAME" --label "siws-verify.evidence=$evidence" -e EVIDENCE="$evidence" \
-    -v "$ROOT:/src:ro" -v "$evidence:$evidence" "$IMAGE" >/dev/null
-  if ! { sync && open /; }; then
-    docker rm -f "$NAME" >/dev/null
-    fail "up failed, removed $NAME. Logs are in $evidence/logs"
-  fi
-  echo "ready: $NAME, evidence in $evidence"
+  EVIDENCE="$SKILL/evidence/$(date +%Y%m%d-%H%M%S)"
+  mkdir -p "$EVIDENCE/logs"
+  STARTING=$(docker run -d --init --name "$NAME" --label "siws-verify.checkout=$ROOT" \
+    --label "siws-verify.evidence=$EVIDENCE" -e EVIDENCE="$EVIDENCE" -v "$EVIDENCE:$EVIDENCE" "$IMAGE")
+  open /
+  STARTING=""
+  echo "ready: $NAME, evidence in $EVIDENCE"
 }
 
 open() {
-  sync >&2 || return 1
-  in_container agent-browser open "http://localhost:5173$1" >/dev/null || return 1
+  sync >&2
+  in_container agent-browser open "http://localhost:5173$1" >/dev/null
   # a click on server-rendered HTML is lost until React hydrates it. The docs do not use React
   [[ "$1" == /docs* ]] ||
     in_container agent-browser wait --fn \
-      "Object.keys(document.body).some(key => key.startsWith('__reactFiber'))" >/dev/null || return 1
+      "Object.keys(document.body).some(key => key.startsWith('__reactFiber'))" >/dev/null
   in_container agent-browser get url
 }
 
@@ -120,29 +149,38 @@ wallet() {
 command="${1:-}"
 [[ $# -eq 0 ]] || shift
 case "$command" in
+evidence | sync | open | ab | wallet | consumer | exec | doctor) require_up ;;
+esac
+
+case "$command" in
 up) up ;;
 down)
-  evidence=$(label evidence) || { echo "nothing to remove, $NAME does not exist" && exit 0; }
-  docker rm -f "$NAME" >/dev/null
+  id=$(find_container)
+  [[ -n "$id" ]] || { echo "nothing to remove, $NAME does not exist" && exit 0; }
+  evidence=$(label evidence)
+  docker rm -f "$id" >/dev/null
   echo "removed $NAME, evidence kept in $evidence"
   ;;
 doctor)
-  require_up
   echo "OK   $NAME is running"
   stage_image
-  if [[ "$(docker inspect -f '{{.Config.Image}}' "$NAME")" == "$IMAGE" ]]; then
-    echo "OK   image matches the dependencies"
-  else
-    echo "FAIL image is outdated. Run: verify down, then verify up" && exit 1
-  fi
-  in_container /opt/verify/doctor.sh
+  [[ "$(docker inspect -f '{{.Config.Image}}' "$NAME")" == "$IMAGE" ]] ||
+    fail "image is outdated. Run: verify down, then verify up"
+  echo "OK   image matches the dependencies"
+  source_tar | in_container /opt/verify/doctor.sh
   ;;
-evidence) require_up && label evidence ;;
-sync) require_up && sync && echo "the container serves the current source" ;;
-open) require_up && open "${1:-/}" ;;
-ab) require_up && in_container agent-browser "$@" ;;
-wallet) require_up && wallet "$@" ;;
-consumer) require_up && sync >&2 && in_container /opt/verify/consumer.sh ;;
-exec) require_up && in_container "$@" ;;
+evidence) label evidence ;;
+sync)
+  sync
+  echo "the container serves the current source"
+  ;;
+open) open "${1:-/}" ;;
+ab) in_container agent-browser "$@" ;;
+wallet) wallet "$@" ;;
+consumer)
+  sync >&2
+  in_container /opt/verify/consumer.sh
+  ;;
+exec) in_container "$@" ;;
 *) usage >&2 && exit 2 ;;
 esac

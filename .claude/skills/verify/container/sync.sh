@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# Copies the checkout into /app, then rebuilds and restarts the demo if a file changed since the last good build.
+# Applies the source tar on stdin to /app, then rebuilds and restarts the demo if a file changed since the last good build.
 set -euo pipefail
 
 exec 9>/verify/sync.lock
 flock 9
 
-# --delete-after: rsync spares ignored files such as node_modules only once /app has the .gitignore files
-changed=$(rsync -rlEci --delete-after --filter=':- .gitignore' --exclude=/.git --exclude=/.claude /src/ /app/)
-[[ -z "$changed" ]] || rm -f /verify/built
+# the marker is back only after a complete copy, so a failed one always leads to a rebuild
+built=$([[ ! -f /verify/built ]] || echo yes)
+rm -f /verify/built
+changed=$(/opt/verify/apply-source.sh)
 
 server_pid=$(cat /verify/server.pid 2>/dev/null || true)
-if [[ -f /verify/built ]] && kill -0 "$server_pid" 2>/dev/null; then
+if [[ -n "$built" && -z "$changed" ]] && kill -0 "$server_pid" 2>/dev/null; then
+  touch /verify/built
   exit
 fi
 

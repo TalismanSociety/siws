@@ -22,15 +22,15 @@ Preconditions:
 
 - Signed in as Alice, with the **Success** journey of [`sign-in.md`](./sign-in.md).
 
-- **Allowed.** Click `Generate Random Text`, then `$V ab wait p.text-zinc-400`. `$V ab get text p.text-zinc-400` prints 16 hex characters.
-- **Copy.** Run `$V ab click "xpath=(//main//button[not(normalize-space())])[2]"`. The toast shows `Copied!` and the text.
-- **Refused.** Click `here`, then `$V ab wait --text "Failed to generate"`. The toast shows `You are not logged in!`, and `$V ab get count p.text-zinc-400` prints `0`.
-- **Sign out.** Run `$V ab click "xpath=(//main//button[not(normalize-space())])[1]"`, then `$V ab wait --text "Select an account"`.
-- **Live sign-out.** Sign in again, then run `$V wallet accounts bob`. `$V ab wait --text "Select an account"` succeeds without a click, and the list shows only Bob.
-- **Proof.** Run `$V ab screenshot "$E/protected-<step>.png"` after each step.
+- **Allowed.** Click `Generate Random Text`, then `"$V" ab wait p.text-zinc-400`. `"$V" ab get text p.text-zinc-400` prints 16 hex characters.
+- **Copy.** Run `"$V" ab click "xpath=(//main//button[not(normalize-space())])[2]"`. The toast shows `Copied!` and the text.
+- **Refused.** Click `here`, then `"$V" ab wait --text "Failed to generate"`. The toast shows `You are not logged in!`, and `"$V" ab get count p.text-zinc-400` prints `0`.
+- **Sign out.** Run `"$V" ab click "xpath=(//main//button[not(normalize-space())])[1]"`, then `"$V" ab wait --text "Select an account"`.
+- **Live sign-out.** Sign in again, then run `"$V" wallet accounts bob`. `"$V" ab wait --text "Select an account"` succeeds without a click, and the list shows only Bob.
+- **Proof.** Run `"$V" ab screenshot "$E/protected-<step>.png"` after each step.
 
 ## Gotchas
 
 - The exit and copy buttons have no accessible name, so they are found by position. The copy button exists only while a text is shown.
-- `$V ab clipboard read` is denied in headless Chromium. To check the clipboard itself, paste it in the docs search: `$V open /docs/`, `$V ab find role button click --name "Search"`, `$V ab focus "dialog[open] input"`, `$V ab clipboard paste`, then `$V ab get value "dialog[open] input"`. This ends the session.
+- `"$V" ab clipboard read` is denied in headless Chromium. To check the clipboard itself, paste it in the docs search: `"$V" open /docs/`, `"$V" ab find role button click --name "Search"`, `"$V" ab focus "dialog[open] input"`, `"$V" ab clipboard paste`, then `"$V" ab get value "dialog[open] input"`. This ends the session.
 - The session lives in memory for up to one hour. A reload signs the user out.
