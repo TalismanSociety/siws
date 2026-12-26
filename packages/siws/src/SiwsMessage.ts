@@ -62,7 +62,7 @@ export class SiwsMessage {
     this.chainId = param.chainId
     const parsedAddress = Address.fromSs58(param.address)
     this.chainName =
-      param.chainName ??
+      param.chainName ||
       (parsedAddress !== false && parsedAddress.isEthereum ? "Ethereum" : "Substrate")
     this.expirationTime = param.expirationTime
     this.issuedAt = param.issuedAt
@@ -183,6 +183,10 @@ export class SiwsMessage {
       if (/[\r\n]/.test(String(value)))
         throw new Error(`SIWS Error: ${field} must not contain newlines`)
 
+    for (const field of ["domain", "chainName"] as const)
+      if (this[field]?.includes(" wants you to sign in with your "))
+        throw new Error(`SIWS Error: ${field} is not valid`)
+
     // blank lines separate the statement from the fields
     if (this.statement && /(\r\n|\n|\r(?!\n))\s*[\r\n]/.test(this.statement))
       throw new Error("SIWS Error: statement must not contain blank lines")
@@ -201,10 +205,16 @@ export class SiwsMessage {
         throw new Error("SIWS Error: expirationTime is not a valid date")
 
       // cannot expire before issuedAt
-      if (this.issuedAt && expirationTimeDate.getTime() <= new Date(this.issuedAt).getTime())
+      if (
+        this.issuedAt != null &&
+        expirationTimeDate.getTime() <= new Date(this.issuedAt).getTime()
+      )
         throw new Error("SIWS Error: expirationTime must be greater than issuedAt")
 
-      if (this?.notBefore && this.expirationTime <= this.notBefore)
+      if (
+        this.notBefore != null &&
+        expirationTimeDate.getTime() <= new Date(this.notBefore).getTime()
+      )
         throw new Error("SIWS Error: expirationTime must be greater than notBefore")
 
       // token has expired

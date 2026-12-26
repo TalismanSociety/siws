@@ -64,11 +64,26 @@ describe("parseMessage", () => {
 
   it.each([
     ["a value continues on a second line", "Nonce: 1234567890\nother"],
+    ["a field is repeated", "Nonce: 1234567890\nNonce: other"],
+    ["a field is unknown", "Nonce: 1234567890\nOther: value"],
     ["a field has no value", "Nonce: 1234567890\nExpiration Time:"],
     ["a field has no space", "Nonce: 1234567890\nExpiration Time:2020-01-01T00:00:00.000Z"],
   ])("should throw error when %s", (_, lines) => {
     const message = validSiwsMessage.prepareMessage().replace(/Nonce: .*/, lines)
     expect(() => parseMessage(message)).toThrow("SIWS Error: Invalid SIWS message.")
+  })
+
+  it.each(["Request ID: other", "Resources:", "other"])(
+    "should throw error when the resources are followed by %j",
+    line => {
+      const message = validSiwsMessage.prepareMessage()
+      expect(() => parseMessage(`${message}\n${line}`)).toThrow("SIWS Error: Invalid SIWS message.")
+    },
+  )
+
+  it("should accept a statement that ends with a line break", () => {
+    const message = new SiwsMessage({ ...validParams, statement: "Hello\n" }).prepareMessage()
+    expect(parseMessage(message)).toMatchObject({ statement: "Hello", nonce: validParams.nonce })
   })
 
   it("should accept a trailing newline", () => {

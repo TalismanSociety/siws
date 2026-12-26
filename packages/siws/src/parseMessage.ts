@@ -40,9 +40,22 @@ export const parseJson = (json: string): SiwsMessage | undefined => {
   }
 }
 
-// Date also reads free text, such as "garbage 2030"
-const parseDate = (value: string): number =>
-  /^\d{4}-\d{2}-\d{2}T/.test(value) ? new Date(value).getTime() : Number.NaN
+const FIELDS = [
+  "URI",
+  "Version",
+  "Chain ID",
+  "Nonce",
+  "Issued At",
+  "Expiration Time",
+  "Not Before",
+  "Request ID",
+]
+
+const parseDate = (value: string | undefined): number | undefined => {
+  if (value === undefined) return undefined
+  // Date also reads free text, such as "garbage 2030"
+  return /^\d{4}-\d{2}-\d{2}T/.test(value) ? new Date(value).getTime() : Number.NaN
+}
 
 export const parseMessage = (message: string): SiwsMessage => {
   // In case a valid JSON message is passed
@@ -52,16 +65,6 @@ export const parseMessage = (message: string): SiwsMessage => {
   } catch {}
 
   try {
-    let uri: string | undefined
-    let version: string | undefined
-    let nonce: string | undefined
-    let chainId: number | string | undefined
-    let expirationTime: number | undefined
-    let issuedAt: number | undefined
-    let notBefore: number | undefined
-    let requestId: string | undefined
-    let resources: string[] | undefined
-
     const sections = message.split("\n\n")
     if (sections.length > 3) throw new Error()
     const firstSection = sections[0]
@@ -89,37 +92,25 @@ export const parseMessage = (message: string): SiwsMessage => {
     const statement = sections[2] ? sections[1] : undefined
     if (statement !== undefined && statement.length === 0) throw new Error()
 
-    // parse uri, nonce, chain id, issued at, expiration time
-    const bodyLines = body.split("\n")
-    bodyLines.forEach(line => {
-      const separatorIndex = line.indexOf(": ")
-      if (separatorIndex === -1) {
-        // only a resource, the resources heading or a trailing newline can have no key and value
-        if (line === "" || line === "Resources:" || line.startsWith("- ")) return
-        throw new Error()
-      }
-      const key = line.slice(0, separatorIndex)
-      const value = line.slice(separatorIndex + 2)
-      if (key === "URI") uri = value
-      if (key === "Version") version = value
-      if (key === "Nonce") nonce = value
-      if (key === "Chain ID") chainId = value
-      if (key === "Issued At") issuedAt = parseDate(value)
-      if (key === "Expiration Time") expirationTime = parseDate(value)
-      if (key === "Not Before") notBefore = parseDate(value)
-      if (key === "Request ID") requestId = value
-    })
-
-    // parse additional resources
-    const resourcesMatch = /Resources:\s*\n((?:- [^\n]*\n*)+)/g.exec(body)
-    if (resourcesMatch?.length) {
-      resources = []
-      const resourcesList = resourcesMatch[1]
-      const resourceMatches = resourcesList.matchAll(/- ([^\n]*)\n?/g)
-      for (const resource of resourceMatches) {
-        resources.push(resource[1])
+    // parse fields, then resources, which are always last
+    const fields = new Map<string, string>()
+    let resources: string[] | undefined
+    for (const line of body.replace(/^\n|\n$/g, "").split("\n")) {
+      if (resources) {
+        if (!line.startsWith("- ")) throw new Error()
+        resources.push(line.slice(2))
+      } else if (line === "Resources:") {
+        resources = []
+      } else {
+        const separatorIndex = line.indexOf(": ")
+        const key = line.slice(0, separatorIndex)
+        if (separatorIndex === -1 || !FIELDS.includes(key) || fields.has(key)) throw new Error()
+        fields.set(key, line.slice(separatorIndex + 2))
       }
     }
+
+    const uri = fields.get("URI")
+    const nonce = fields.get("Nonce")
 
     // missing important fields
     if (!domain || !address || !uri || !nonce || !chainName) throw new Error()
@@ -129,14 +120,14 @@ export const parseMessage = (message: string): SiwsMessage => {
       address,
       statement,
       uri,
-      version,
+      version: fields.get("Version"),
       nonce,
       chainName,
-      chainId,
-      expirationTime,
-      issuedAt,
-      notBefore,
-      requestId,
+      chainId: fields.get("Chain ID"),
+      expirationTime: parseDate(fields.get("Expiration Time")),
+      issuedAt: parseDate(fields.get("Issued At")),
+      notBefore: parseDate(fields.get("Not Before")),
+      requestId: fields.get("Request ID"),
       resources,
     })
   } catch (e) {

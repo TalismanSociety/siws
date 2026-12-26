@@ -142,6 +142,26 @@ on two lines`,
       },
     )
 
+    it("should compare dates written in different formats", () => {
+      const now = Date.now()
+      const notBefore = new Date(now + 60_000).toISOString() as any
+      expect(
+        () => new SiwsMessage({ ...validParams, expirationTime: now + 30_000, notBefore }),
+      ).toThrow("SIWS Error: expirationTime must be greater than notBefore")
+    })
+
+    it.each(["domain", "chainName"])(
+      "should throw error if %s contains the text that separates them",
+      field => {
+        const params = { ...validParams, [field]: "a wants you to sign in with your b" }
+        expect(() => new SiwsMessage(params)).toThrow(`SIWS Error: ${field} is not valid`)
+      },
+    )
+
+    it("should use the default chain name when it is empty", () => {
+      expect(new SiwsMessage({ ...validParams, chainName: "" }).chainName).toBe("Substrate")
+    })
+
     it("should throw error if resources are not valid URIs", () => {
       const invalidParams = {
         ...validParams,
