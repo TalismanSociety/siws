@@ -1,5 +1,14 @@
 import { SiwsMessage } from "./SiwsMessage.js"
 
+/** Reads an ISO 8601 date. Timestamps, which JSON messages use, are kept as they are. */
+const parseDate = (value: string | number | undefined): number | undefined => {
+  if (typeof value !== "string") return value
+  // Date also reads free text such as "garbage 2030", and moves February 30 to March
+  const [, day] = /^((?:\d{4}|[+-]\d{6})-\d{2}-\d{2})T/.exec(value) ?? []
+  if (!day || !new Date(`${day}T00:00:00Z`).toISOString().startsWith(day)) throw new Error()
+  return new Date(value).getTime()
+}
+
 export const parseJson = (json: string): SiwsMessage | undefined => {
   try {
     const {
@@ -29,9 +38,9 @@ export const parseJson = (json: string): SiwsMessage | undefined => {
       nonce,
       chainName,
       chainId,
-      expirationTime,
-      issuedAt,
-      notBefore,
+      expirationTime: parseDate(expirationTime),
+      issuedAt: parseDate(issuedAt),
+      notBefore: parseDate(notBefore),
       requestId,
       resources,
     })
@@ -50,12 +59,6 @@ const FIELDS = [
   "Not Before",
   "Request ID",
 ]
-
-const parseDate = (value: string | undefined): number | undefined => {
-  if (value === undefined) return undefined
-  // Date also reads free text, such as "garbage 2030"
-  return /^\d{4}-\d{2}-\d{2}T/.test(value) ? new Date(value).getTime() : Number.NaN
-}
 
 export const parseMessage = (message: string): SiwsMessage => {
   // In case a valid JSON message is passed
@@ -89,8 +92,10 @@ export const parseMessage = (message: string): SiwsMessage => {
     // the line is tolerated (ignored) so messages signed by older clients still parse and verify.
 
     // parse statement: statement exists if there are 3 sections
-    const statement = sections[2] ? sections[1] : undefined
-    if (statement !== undefined && statement.length === 0) throw new Error()
+    // if it ends with a line break, the split leaves it at the start of the body
+    const trailingLineBreak = body.startsWith("\n") ? "\n" : ""
+    const statement = sections[2] ? sections[1] + trailingLineBreak : undefined
+    if (sections[2] && !sections[1]) throw new Error()
 
     // parse fields, then resources, which are always last
     const fields = new Map<string, string>()
@@ -104,10 +109,14 @@ export const parseMessage = (message: string): SiwsMessage => {
       } else {
         const separatorIndex = line.indexOf(": ")
         const key = line.slice(0, separatorIndex)
-        if (separatorIndex === -1 || !FIELDS.includes(key) || fields.has(key)) throw new Error()
-        fields.set(key, line.slice(separatorIndex + 2))
+        const value = line.slice(separatorIndex + 2)
+        if (separatorIndex === -1 || !FIELDS.includes(key) || fields.has(key) || !value)
+          throw new Error()
+        fields.set(key, value)
       }
     }
+
+    if (resources?.length === 0) throw new Error()
 
     const uri = fields.get("URI")
     const nonce = fields.get("Nonce")
