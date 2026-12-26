@@ -17,7 +17,7 @@ export class SiwsMessage {
   domain: string
   /**Substrate address signing the message. */
   address: string
-  /**Human-readable ASCII assertion that the user will sign, and it must not contain `\n`. */
+  /**Human-readable ASCII assertion that the user will sign. It can have line breaks, but no blank lines. */
   statement?: string
   /**RFC 3986 URI referring to the resource that is the subject of the signing. */
   uri: string
@@ -172,7 +172,6 @@ export class SiwsMessage {
     const singleLineFields = {
       domain: this.domain,
       address: this.address,
-      statement: this.statement,
       uri: this.uri,
       nonce: this.nonce,
       chainName: this.chainName,
@@ -183,6 +182,10 @@ export class SiwsMessage {
     for (const [field, value] of Object.entries(singleLineFields))
       if (/[\r\n]/.test(String(value)))
         throw new Error(`SIWS Error: ${field} must not contain newlines`)
+
+    // blank lines separate the statement from the fields
+    if (this.statement && /(\r\n|\n|\r(?!\n))\s*[\r\n]/.test(this.statement))
+      throw new Error("SIWS Error: statement must not contain blank lines")
 
     if (this.issuedAt != null) {
       const issuedAtDate = new Date(this.issuedAt)

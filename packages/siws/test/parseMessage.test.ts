@@ -76,6 +76,15 @@ describe("parseMessage", () => {
     expect(parseMessage(`${message}\n`).asJson).toStrictEqual(parseMessage(message).asJson)
   })
 
+  it.each(["Hello\nWorld", "Hello\r\nWorld", "Hello\nURI: https://other.xyz\nNonce: other"])(
+    "should keep line breaks in the statement without reading fields from it (%j)",
+    statement => {
+      const message = new SiwsMessage({ ...validParams, statement }).prepareMessage()
+      const { uri, nonce } = validParams
+      expect(parseMessage(message)).toMatchObject({ statement, uri, nonce })
+    },
+  )
+
   it("should keep a chain id of 0", () => {
     const message = new SiwsMessage({ ...validParams, chainId: 0 }).prepareMessage()
     expect(message).toContain("\nChain ID: 0\n")

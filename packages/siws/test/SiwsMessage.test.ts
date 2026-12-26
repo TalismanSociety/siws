@@ -111,9 +111,8 @@ on two lines`,
     it.each([
       ["domain", { domain: "siws.xyz\nother.xyz" }],
       ["address", { address: `${VALID_ADDRESS}\n` }],
-      ["statement", { statement: "Hello\rWorld" }],
-      ["statement", { statement: "Hello\n\nURI: https://other.xyz\nNonce: other" }],
       ["uri", { uri: "https://siws.xyz\nNonce: other" }],
+      ["uri", { uri: "https://siws.xyz\rNonce: other" }],
       ["nonce", { nonce: "123\nNonce: other" }],
       ["chainName", { chainName: "Polkadot\nother" }],
       ["chainId", { chainId: "polkadot\nNonce: other" }],
@@ -123,6 +122,16 @@ on two lines`,
         `SIWS Error: ${field} must not contain newlines`,
       )
     })
+
+    it.each(["\n\n", "\r\n\r\n", "\r\r", "\n \n"])(
+      "should throw error if statement contains a blank line (%j)",
+      blankLine => {
+        const statement = `Hello${blankLine}URI: https://other.xyz\nNonce: other`
+        expect(() => new SiwsMessage({ ...validParams, statement })).toThrow(
+          "SIWS Error: statement must not contain blank lines",
+        )
+      },
+    )
 
     it.each(["issuedAt", "expirationTime", "notBefore"])(
       "should throw error if %s is NaN",
