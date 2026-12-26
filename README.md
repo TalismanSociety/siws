@@ -14,7 +14,7 @@ Monorepo for SIWS.
 | Path                             | Description                                                                |
 | -------------------------------- | -------------------------------------------------------------------------- |
 | [`packages/siws`](packages/siws) | The [`@talismn/siws`](https://www.npmjs.com/package/@talismn/siws) library |
-| [`apps/demo`](apps/demo)         | Next.js demo dapp showcasing the full sign-in flow                         |
+| [`apps/demo`](apps/demo)         | TanStack Start demo dapp showcasing the full sign-in flow                  |
 | [`apps/docs`](apps/docs)         | Documentation site (Astro + Starlight)                                     |
 
 ## Development
