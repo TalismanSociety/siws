@@ -111,6 +111,7 @@ export class SiwsMessage {
     if (this._fromMessage) return this._fromMessage
 
     this.validateMessage()
+    this.validateTextValues()
 
     let message = `${this.domain} wants you to sign in with your ${
       this.chainName ?? "Substrate"
@@ -168,29 +169,6 @@ export class SiwsMessage {
     // nonce is required
     if (!this.nonce || this.nonce.length === 0) throw new Error("SIWS Error: nonce is required")
 
-    // a newline would let a value add or replace other fields of the message
-    const singleLineFields = {
-      domain: this.domain,
-      address: this.address,
-      uri: this.uri,
-      nonce: this.nonce,
-      chainName: this.chainName,
-      chainId: this.chainId,
-      requestId: this.requestId,
-      resources: this.resources?.join(""),
-    }
-    for (const [field, value] of Object.entries(singleLineFields))
-      if (/[\r\n]/.test(String(value)))
-        throw new Error(`SIWS Error: ${field} must not contain newlines`)
-
-    for (const field of ["domain", "chainName"] as const)
-      if (this[field]?.includes(" wants you to sign in with your"))
-        throw new Error(`SIWS Error: ${field} is not valid`)
-
-    // blank lines separate the statement from the fields
-    if (this.statement && /(\r\n|\n|\r(?!\n))\s*[\r\n]/.test(this.statement))
-      throw new Error("SIWS Error: statement must not contain blank lines")
-
     if (this.issuedAt != null) {
       const issuedAtDate = new Date(this.issuedAt)
       // invalid timestamp
@@ -229,12 +207,41 @@ export class SiwsMessage {
         throw new Error("SIWS Error: notBefore is not a valid date")
     }
 
+    if (this.requestId && !/^[^\n]*$/g.test(this.requestId))
+      throw new Error("SIWS Error: requestId must not contain newlines")
+
     if (this.resources?.length) {
       this.resources.forEach(resource => {
         if (!URL.canParse(resource))
           throw new Error(`SIWS Error: resources must be valid URLs: ${resource}`)
       })
     }
+  }
+
+  /** Rules for the text format only. JSON messages can hold any value, and old ones must stay readable. */
+  private validateTextValues() {
+    // a newline would let a value add or replace other fields of the message
+    const singleLineFields = {
+      domain: this.domain,
+      address: this.address,
+      uri: this.uri,
+      nonce: this.nonce,
+      chainName: this.chainName,
+      chainId: this.chainId,
+      requestId: this.requestId,
+      resources: this.resources?.join(""),
+    }
+    for (const [field, value] of Object.entries(singleLineFields))
+      if (/[\r\n]/.test(String(value)))
+        throw new Error(`SIWS Error: ${field} must not contain newlines`)
+
+    for (const field of ["domain", "chainName"] as const)
+      if (String(this[field]).includes(" wants you to sign in with your"))
+        throw new Error(`SIWS Error: ${field} is not valid`)
+
+    // blank lines separate the statement from the fields
+    if (this.statement && /(\r\n|\n|\r(?!\n))\s*[\r\n]/.test(String(this.statement)))
+      throw new Error("SIWS Error: statement must not contain blank lines")
   }
 
   // TODO: add optional domain, nonce, time

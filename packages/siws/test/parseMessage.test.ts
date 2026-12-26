@@ -108,6 +108,21 @@ describe("parseMessage", () => {
     expect(parseMessage(message)).toMatchObject({ statement, uri, nonce })
   })
 
+  it("should read line breaks in the values of a json message", () => {
+    const params = { ...validParams, statement: "Hello\n\nWorld", chainName: "Polka\ndot" }
+    expect(parseMessage(new SiwsMessage(params).prepareJson())).toMatchObject(params)
+  })
+
+  it("should read a json message whose domain is not a string", () => {
+    const json = JSON.stringify({ ...validSiwsMessage.asJson, domain: 8443 })
+    expect(parseMessage(json).domain).toBe(8443)
+  })
+
+  it("should read a carriage return in the chain name", () => {
+    const message = validSiwsMessage.prepareMessage().replace("Substrate", "Sub\rstrate")
+    expect(parseMessage(message).chainName).toBe("Sub\rstrate")
+  })
+
   it("should keep a chain id of 0", () => {
     const message = new SiwsMessage({ ...validParams, chainId: 0 }).prepareMessage()
     expect(message).toContain("\nChain ID: 0\n")

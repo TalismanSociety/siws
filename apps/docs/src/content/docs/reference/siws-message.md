@@ -34,7 +34,7 @@ const humanReadableMessage = siwsMessage.prepareMessage()
 - `requestId` (Optional): System-specific identifier that may be used to uniquely refer to the sign-in request. Must not contain newlines.
 - `resources` (Optional): List of URI references the user is authorizing as part of the sign-in.
 
-The other text values, including `resources`, can't contain line breaks. The constructor throws if one does.
+The other text values, including `resources`, can't contain line breaks. `prepareMessage()` throws if one does.
 
 ## `SiwsMessage` Methods
 

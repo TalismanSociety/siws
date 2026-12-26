@@ -118,7 +118,8 @@ on two lines`,
       ["chainId", { chainId: "polkadot\nNonce: other" }],
       ["resources", { resources: ["https://siws.xyz/\nNonce: other"] }],
     ])("should throw error if %s contains newlines", (field, params) => {
-      expect(() => new SiwsMessage({ ...validParams, ...params })).toThrow(
+      const message = new SiwsMessage({ ...validParams, ...params })
+      expect(() => message.prepareMessage()).toThrow(
         `SIWS Error: ${field} must not contain newlines`,
       )
     })
@@ -127,7 +128,8 @@ on two lines`,
       "should throw error if statement contains a blank line (%j)",
       blankLine => {
         const statement = `Hello${blankLine}URI: https://other.xyz\nNonce: other`
-        expect(() => new SiwsMessage({ ...validParams, statement })).toThrow(
+        const message = new SiwsMessage({ ...validParams, statement })
+        expect(() => message.prepareMessage()).toThrow(
           "SIWS Error: statement must not contain blank lines",
         )
       },
@@ -154,7 +156,9 @@ on two lines`,
       "should throw error if %s contains the text that separates them",
       field => {
         const params = { ...validParams, [field]: "a wants you to sign in with your" }
-        expect(() => new SiwsMessage(params)).toThrow(`SIWS Error: ${field} is not valid`)
+        expect(() => new SiwsMessage(params).prepareMessage()).toThrow(
+          `SIWS Error: ${field} is not valid`,
+        )
       },
     )
 
