@@ -79,7 +79,7 @@ const verifyEcdsa =
       const hashed = hasher === "blake2" ? blake2b(message, { dkLen: 32 }) : keccak_256(message)
       // ethereum wallets return a recovery byte of 27/28 instead of 0/1
       const v = signature[64]
-      const recoveryBit = hasher === "keccak" && v >= 27 ? v - 27 : v
+      const recoveryBit = publicKey.length === 20 && (v === 27 || v === 28) ? v - 27 : v
       const recovered = secp256k1.Signature.fromBytes(signature.subarray(0, 64), "compact")
         .addRecoveryBit(recoveryBit)
         .recoverPublicKey(hashed)

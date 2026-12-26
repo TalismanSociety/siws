@@ -3,7 +3,7 @@ import { secp256k1 } from "@noble/curves/secp256k1.js"
 import { blake2b } from "@noble/hashes/blake2.js"
 import { keccak_256 } from "@noble/hashes/sha3.js"
 import { concatBytes, utf8ToBytes } from "@noble/hashes/utils.js"
-import { u8aToHex } from "../src/crypto/bytes"
+import { hexToU8a, u8aToHex } from "../src/crypto/bytes"
 import { verifySignature } from "../src/crypto/verify"
 import { LEDGER_ED25519_HASHED_VECTOR, PERSONAL_SIGN_VECTOR } from "./vectors"
 
@@ -139,10 +139,26 @@ describe("verifySignature", () => {
       expect(verifySignature(message, signature, address).isValid).toEqual(true)
     })
 
-    it("should not verify for a substrate address", () => {
-      const substrateKey = blake2b(secp256k1.getPublicKey(privateKey), { dkLen: 32 })
-      const signature = personalSign("hello", 27)
-      expect(verifySignature("hello", signature, substrateKey).isValid).toEqual(false)
+    it("should not accept the personal_sign prefix for a substrate account", () => {
+      const publicKey = ed25519.getPublicKey(privateKey)
+      const signature = ed25519.sign(
+        utf8ToBytes("\x19Ethereum Signed Message:\n5hello"),
+        privateKey,
+      )
+      expect(verifySignature("hello", signature, publicKey).isValid).toEqual(false)
+    })
+
+    it("should accept a 27/28 recovery byte for ethereum addresses only", () => {
+      const recovered = secp256k1.sign(keccak_256(utf8ToBytes("hello")), privateKey, {
+        prehash: false,
+        format: "recovered",
+      })
+      const signature = concatBytes(recovered.subarray(1), Uint8Array.of(recovered[0] + 27))
+      const accountEndingWithAddress = concatBytes(new Uint8Array(12), hexToU8a(address))
+
+      expect(verifySignature("hello", signature, address).isValid).toEqual(true)
+      expect(verifySignature("hello", signature, uncompressedKey).isValid).toEqual(false)
+      expect(verifySignature("hello", signature, accountEndingWithAddress).isValid).toEqual(false)
     })
   })
 })
