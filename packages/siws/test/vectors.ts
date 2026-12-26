@@ -103,6 +103,24 @@ export const LEDGER_ED25519_HASHED_VECTOR = {
     "0x1d883bbf527b8483959e5a61effbee330ff85d820901ca0081a4d4876b9adbef9f27b90d5e01d1d96222d037fa9fa591b88f6eb3faac3186f53023a674ed6b0e",
 }
 
+/** signature made by viem's `signMessage` (EIP-191 personal_sign), with a 27/28 recovery byte */
+export const PERSONAL_SIGN_VECTOR = {
+  address: "0xf288ECAF15790EfcAc528946963A6Db8c3f8211d",
+  message: [
+    "siws.xyz wants you to sign in with your Ethereum account:",
+    "0xf288ECAF15790EfcAc528946963A6Db8c3f8211d",
+    "",
+    "Welcome!",
+    "",
+    "URI: https://siws.xyz",
+    "Version: 1.0.0",
+    "Nonce: 1234567890",
+    "Issued At: 2026-01-01T00:00:00.000Z",
+  ].join("\n"),
+  signature:
+    "0xca96692fe0de9d31bb87467259131f62a0f0b05b57dc2667c33ab27730a9917d338322188cf89313911400c02c370db12298c825c78cb32b72eecd8254d23f8b1c",
+}
+
 /** encodeAddress(publicKey, prefix) outputs, covering 1-byte and 2-byte ss58 prefixes */
 export const SS58_VECTOR = {
   publicKey: "0x289356c5b3ae788acb730b508830de4a297a3d4ac4519f6859c899b49673c67c",

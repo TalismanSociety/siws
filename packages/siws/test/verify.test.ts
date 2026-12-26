@@ -5,7 +5,7 @@ import { keccak_256 } from "@noble/hashes/sha3.js"
 import { concatBytes, utf8ToBytes } from "@noble/hashes/utils.js"
 import { u8aToHex } from "../src/crypto/bytes"
 import { verifySignature } from "../src/crypto/verify"
-import { LEDGER_ED25519_HASHED_VECTOR } from "./vectors"
+import { LEDGER_ED25519_HASHED_VECTOR, PERSONAL_SIGN_VECTOR } from "./vectors"
 
 const wrapBytes = (message: string) =>
   concatBytes(utf8ToBytes("<Bytes>"), utf8ToBytes(message), utf8ToBytes("</Bytes>"))
@@ -104,5 +104,45 @@ describe("verifySignature", () => {
         expect(verifySignature(`${message} `, signature, signer).isValid).toEqual(false)
       },
     )
+  })
+
+  describe("ethereum personal_sign signatures", () => {
+    const privateKey = new Uint8Array(32).fill(9)
+    const uncompressedKey = secp256k1.getPublicKey(privateKey, false).subarray(1)
+    const address = u8aToHex(keccak_256(uncompressedKey).subarray(-20))
+
+    const personalSign = (message: string, recoveryOffset: number) => {
+      const bytes = utf8ToBytes(message)
+      const prefix = utf8ToBytes(`\x19Ethereum Signed Message:\n${bytes.length}`)
+      // noble "recovered" format is v || r || s, wallets return r || s || v
+      const recovered = secp256k1.sign(keccak_256(concatBytes(prefix, bytes)), privateKey, {
+        prehash: false,
+        format: "recovered",
+      })
+      return concatBytes(recovered.subarray(1), Uint8Array.of(recovered[0] + recoveryOffset))
+    }
+
+    // the length in the prefix counts bytes, not characters
+    it.each(["hello", "héllo 👋", "a".repeat(300)])("should verify %s", message => {
+      for (const recoveryOffset of [0, 27]) {
+        const signature = personalSign(message, recoveryOffset)
+        const result = verifySignature(message, signature, address)
+        expect(result.isValid).toEqual(true)
+        expect(result.crypto).toEqual("ethereum")
+
+        expect(verifySignature(`${message} `, signature, address).isValid).toEqual(false)
+      }
+    })
+
+    it("should verify a signature made by viem", () => {
+      const { message, signature, address } = PERSONAL_SIGN_VECTOR
+      expect(verifySignature(message, signature, address).isValid).toEqual(true)
+    })
+
+    it("should not verify for a substrate address", () => {
+      const substrateKey = blake2b(secp256k1.getPublicKey(privateKey), { dkLen: 32 })
+      const signature = personalSign("hello", 27)
+      expect(verifySignature("hello", signature, substrateKey).isValid).toEqual(false)
+    })
   })
 })

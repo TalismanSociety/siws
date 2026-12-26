@@ -2,7 +2,7 @@
 title: verifySIWS(message, signature, address)
 ---
 
-`verifySIWS` is an async function that verifies a signature against a message and the signer's address, and returns the parsed `SiwsMessage` if the signature is valid. It supports `sr25519`, `ed25519` and `ecdsa` signatures, and is built on pure JavaScript cryptography ([@noble](https://paulmillr.com/noble/) / [@scure](https://github.com/paulmillr/scure-base)) — no `@polkadot/*` dependency, no WASM initialization, and it runs in any JavaScript runtime (Node.js, browsers, edge runtimes like Cloudflare Workers).
+`verifySIWS` is an async function that verifies a signature against a message and the signer's address, and returns the parsed `SiwsMessage` if the signature is valid. It supports `sr25519`, `ed25519` and `ecdsa` signatures, including `personal_sign` from Ethereum wallets, and is built on pure JavaScript cryptography ([@noble](https://paulmillr.com/noble/) / [@scure](https://github.com/paulmillr/scure-base)) — no `@polkadot/*` dependency, no WASM initialization, and it runs in any JavaScript runtime (Node.js, browsers, edge runtimes like Cloudflare Workers).
 
 ```javascript
 // example usage

@@ -96,3 +96,12 @@ import { u8aToHex } from "@talismn/siws"
 const sigBytes = await account.polkadotSigner.signBytes(new TextEncoder().encode(message))
 const signature = u8aToHex(sigBytes) // or send the raw bytes — verifySIWS accepts both
 ```
+
+**Ethereum wallet** — use `personal_sign` with an Ethereum address in the message:
+
+```javascript
+const signature = await window.ethereum.request({
+  method: "personal_sign",
+  params: [u8aToHex(new TextEncoder().encode(message)), address],
+})
+```
