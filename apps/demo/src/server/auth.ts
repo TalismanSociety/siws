@@ -1,6 +1,6 @@
 import { verifySIWS } from "@talismn/siws"
 import { createServerFn } from "@tanstack/react-start"
-import { getCookie, setCookie } from "@tanstack/react-start/server"
+import { deleteCookie, getCookie, setCookie } from "@tanstack/react-start/server"
 import { SignJWT, jwtVerify } from "jose"
 import { SIWS_DOMAIN } from "@/lib/constants"
 
@@ -37,6 +37,10 @@ export const verifySignIn = createServerFn({ method: "POST" })
     const nonce = getCookie("siws-nonce")
     if (!nonce) throw new Error("Invalid session! Please try again.")
 
+    // use each nonce for a single attempt. The browser forgets it here, but a copied cookie would
+    // still work: in production, also store nonces on the server and delete them once used.
+    deleteCookie("siws-nonce", { path: "/" })
+
     // verify that signature is valid
     const siwsMessage = await verifySIWS(data.message, data.signature, data.address)
 
@@ -53,6 +57,7 @@ export const verifySignIn = createServerFn({ method: "POST" })
     const jwtToken = await new SignJWT({ address: siwsMessage.address })
       .setProtectedHeader({ alg: "HS256" })
       .setIssuedAt()
+      .setExpirationTime("1h")
       .sign(getJwtKey())
 
     return { jwtToken }
