@@ -20,3 +20,7 @@ PR titles need the same format, and CI checks them, because a squash merge can u
 - Use `fix(deps):` instead of `chore(deps):` when a dependency update must reach library users, such as a security patch.
 
 The release rules are in `.releaserc.json`.
+
+# Verifying changes
+
+Use the `verify` skill (`.claude/skills/verify/SKILL.md`) to prove a change the way a user sees it. It runs the demo, the docs, the packed library and a browser with a test wallet in one Docker container per checkout, so several worktrees can verify at once.
