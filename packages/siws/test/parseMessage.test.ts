@@ -82,6 +82,15 @@ describe("parseMessage", () => {
     },
   )
 
+  it.each(["Nonce: other", "(siws.azero)\nNonce: other"])(
+    "should throw error when the address is followed by %j",
+    lines => {
+      const message = validSiwsMessage.prepareMessage()
+      const changed = message.replace(VALID_ADDRESS, `${VALID_ADDRESS}\n${lines}`)
+      expect(() => parseMessage(changed)).toThrow("SIWS Error: Invalid SIWS message.")
+    },
+  )
+
   it("should accept a trailing newline", () => {
     const message = validSiwsMessage.prepareMessage()
     expect(parseMessage(`${message}\n`).asJson).toStrictEqual(parseMessage(message).asJson)

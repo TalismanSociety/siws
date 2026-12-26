@@ -184,7 +184,7 @@ export class SiwsMessage {
         throw new Error(`SIWS Error: ${field} must not contain newlines`)
 
     for (const field of ["domain", "chainName"] as const)
-      if (this[field]?.includes(" wants you to sign in with your "))
+      if (this[field]?.includes(" wants you to sign in with your"))
         throw new Error(`SIWS Error: ${field} is not valid`)
 
     // blank lines separate the statement from the fields

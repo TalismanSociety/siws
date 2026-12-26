@@ -90,6 +90,7 @@ export const parseMessage = (message: string): SiwsMessage => {
 
     // headers[2], if present, is a legacy `(azeroId)` line. Azero ID support was removed;
     // the line is tolerated (ignored) so messages signed by older clients still parse and verify.
+    if (headers.length > 3 || (headers[2] && !/^\(.*\)$/.test(headers[2]))) throw new Error()
 
     // parse statement: statement exists if there are 3 sections
     // if it ends with a line break, the split leaves it at the start of the body

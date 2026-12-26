@@ -153,7 +153,7 @@ on two lines`,
     it.each(["domain", "chainName"])(
       "should throw error if %s contains the text that separates them",
       field => {
-        const params = { ...validParams, [field]: "a wants you to sign in with your b" }
+        const params = { ...validParams, [field]: "a wants you to sign in with your" }
         expect(() => new SiwsMessage(params)).toThrow(`SIWS Error: ${field} is not valid`)
       },
     )
