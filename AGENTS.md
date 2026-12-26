@@ -11,9 +11,9 @@ Nothing checks PR titles, and a squash merge can use the PR title as the commit 
 | Message                                                  | npm release |
 | -------------------------------------------------------- | ----------- |
 | scoped `(demo)` or `(docs)`, whatever the type or footer | none        |
+| any other commit with a `BREAKING CHANGE: ...` footer    | major       |
 | `fix:`, `perf:`                                          | patch       |
 | `feat:`                                                  | minor       |
-| any other commit with a `BREAKING CHANGE: ...` footer    | major       |
 | `chore:`, `docs:`, `test:`, `ci:`, `refactor:`           | none        |
 
 - Don't use `!`, as in `feat!:`. It passes commitlint but doesn't trigger a release. Use the `BREAKING CHANGE:` footer instead, and keep it in the squash commit message.
