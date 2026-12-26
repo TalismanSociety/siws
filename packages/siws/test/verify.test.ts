@@ -1,5 +1,7 @@
 import { ed25519 } from "@noble/curves/ed25519.js"
+import { secp256k1 } from "@noble/curves/secp256k1.js"
 import { blake2b } from "@noble/hashes/blake2.js"
+import { keccak_256 } from "@noble/hashes/sha3.js"
 import { concatBytes, utf8ToBytes } from "@noble/hashes/utils.js"
 import { u8aToHex } from "../src/crypto/bytes"
 import { verifySignature } from "../src/crypto/verify"
@@ -51,5 +53,56 @@ describe("verifySignature", () => {
       expect(result.isValid).toEqual(true)
       expect(result.crypto).toEqual("ed25519")
     })
+  })
+
+  describe("raw ecdsa signatures starting with a MultiSignature type byte", () => {
+    const privateKey = new Uint8Array(32).fill(9)
+    const substrateKey = blake2b(secp256k1.getPublicKey(privateKey), { dkLen: 32 })
+    const ethereumAddress = keccak_256(
+      secp256k1.getPublicKey(privateKey, false).subarray(1),
+    ).subarray(-20)
+
+    const hashers = {
+      ecdsa: (message: string) => blake2b(utf8ToBytes(message), { dkLen: 32 }),
+      ethereum: (message: string) => keccak_256(utf8ToBytes(message)),
+    }
+
+    // r is effectively random, so about 1 in 256 messages gives a signature with the wanted first byte
+    const signWithFirstByte = (firstByte: number, hash: (message: string) => Uint8Array) => {
+      for (let i = 0; i < 10_000; i++) {
+        const message = `message ${i}`
+        // noble "recovered" format is v || r || s, substrate expects r || s || v
+        const recovered = secp256k1.sign(hash(message), privateKey, {
+          prehash: false,
+          format: "recovered",
+        })
+        if (recovered[1] === firstByte)
+          return {
+            message,
+            signature: concatBytes(recovered.subarray(1), recovered.subarray(0, 1)),
+          }
+      }
+      throw new Error(`No signature found starting with ${firstByte}`)
+    }
+
+    it.each([
+      ["ecdsa", 0, substrateKey],
+      ["ecdsa", 1, substrateKey],
+      ["ecdsa", 2, substrateKey],
+      ["ethereum", 0, ethereumAddress],
+      ["ethereum", 1, ethereumAddress],
+      ["ethereum", 2, ethereumAddress],
+    ] as const)(
+      "should verify a raw %s signature starting with %i",
+      (crypto, firstByte, signer) => {
+        const { message, signature } = signWithFirstByte(firstByte, hashers[crypto])
+
+        const result = verifySignature(message, signature, signer)
+        expect(result.isValid).toEqual(true)
+        expect(result.crypto).toEqual(crypto)
+
+        expect(verifySignature(`${message} `, signature, signer).isValid).toEqual(false)
+      },
+    )
   })
 })
