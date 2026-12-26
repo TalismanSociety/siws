@@ -16,7 +16,7 @@ PR titles need the same format, and CI checks them, because a squash merge can u
 | `feat:`                                                  | minor       |
 | `chore:`, `docs:`, `test:`, `ci:`, `refactor:`           | none        |
 
-- Don't use `!`, as in `feat!:`. It passes commitlint but doesn't trigger a release. Use the `BREAKING CHANGE:` footer instead, and keep it in the squash commit message.
+- Don't use `!`, as in `feat!:`. commitlint rejects it because it doesn't trigger a release. Use the `BREAKING CHANGE:` footer instead, and keep it in the squash commit message.
 - Use `fix(deps):` instead of `chore(deps):` when a dependency update must reach library users, such as a security patch.
 
 The release rules are in `.releaserc.json`.
