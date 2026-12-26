@@ -3,9 +3,9 @@ import { secp256k1 } from "@noble/curves/secp256k1.js"
 import { blake2b } from "@noble/hashes/blake2.js"
 import { keccak_256 } from "@noble/hashes/sha3.js"
 import { concatBytes, utf8ToBytes } from "@noble/hashes/utils.js"
-import { u8aToHex } from "../src/crypto/bytes"
+import { hexToU8a, u8aToHex } from "../src/crypto/bytes"
 import { verifySignature } from "../src/crypto/verify"
-import { LEDGER_ED25519_HASHED_VECTOR } from "./vectors"
+import { LEDGER_ED25519_HASHED_VECTOR, PERSONAL_SIGN_VECTOR } from "./vectors"
 
 const wrapBytes = (message: string) =>
   concatBytes(utf8ToBytes("<Bytes>"), utf8ToBytes(message), utf8ToBytes("</Bytes>"))
@@ -104,5 +104,65 @@ describe("verifySignature", () => {
         expect(verifySignature(`${message} `, signature, signer).isValid).toEqual(false)
       },
     )
+  })
+
+  describe("ethereum personal_sign signatures", () => {
+    const privateKey = new Uint8Array(32).fill(9)
+    const uncompressedKey = secp256k1.getPublicKey(privateKey, false).subarray(1)
+    const address = u8aToHex(keccak_256(uncompressedKey).subarray(-20))
+
+    const personalSign = (message: string, recoveryOffset: number) => {
+      const bytes = utf8ToBytes(message)
+      const prefix = utf8ToBytes(`\x19Ethereum Signed Message:\n${bytes.length}`)
+      // noble "recovered" format is v || r || s, wallets return r || s || v
+      const recovered = secp256k1.sign(keccak_256(concatBytes(prefix, bytes)), privateKey, {
+        prehash: false,
+        format: "recovered",
+      })
+      return concatBytes(recovered.subarray(1), Uint8Array.of(recovered[0] + recoveryOffset))
+    }
+
+    // the length in the prefix counts bytes, not characters
+    it.each(["hello", "héllo 👋", "a".repeat(300)])("should verify %s", message => {
+      for (const recoveryOffset of [0, 27]) {
+        const signature = personalSign(message, recoveryOffset)
+        const result = verifySignature(message, signature, address)
+        expect(result.isValid).toEqual(true)
+        expect(result.crypto).toEqual("ethereum")
+
+        expect(verifySignature(`${message} `, signature, address).isValid).toEqual(false)
+      }
+    })
+
+    it("should verify a signature made by viem", () => {
+      const { message, signature, address } = PERSONAL_SIGN_VECTOR
+      expect(verifySignature(message, signature, address).isValid).toEqual(true)
+    })
+
+    it("should not accept the personal_sign prefix for a substrate account", () => {
+      const publicKey = ed25519.getPublicKey(privateKey)
+      const signature = ed25519.sign(
+        utf8ToBytes("\x19Ethereum Signed Message:\n5hello"),
+        privateKey,
+      )
+      expect(verifySignature("hello", signature, publicKey).isValid).toEqual(false)
+    })
+
+    it("should accept a 27/28 recovery byte for ethereum addresses only", () => {
+      const recovered = secp256k1.sign(keccak_256(utf8ToBytes("hello")), privateKey, {
+        prehash: false,
+        format: "recovered",
+      })
+      const signature = concatBytes(recovered.subarray(1), Uint8Array.of(recovered[0] + 27))
+      const accountEndingWithAddress = concatBytes(new Uint8Array(12), hexToU8a(address))
+
+      expect(verifySignature("hello", signature, address).isValid).toEqual(true)
+      for (const recoveryByte of [29, 30])
+        expect(verifySignature("hello", signature.with(64, recoveryByte), address).isValid).toEqual(
+          false,
+        )
+      expect(verifySignature("hello", signature, uncompressedKey).isValid).toEqual(false)
+      expect(verifySignature("hello", signature, accountEndingWithAddress).isValid).toEqual(false)
+    })
   })
 })

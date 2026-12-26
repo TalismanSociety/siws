@@ -77,8 +77,11 @@ const verifyEcdsa =
     if (signature.length !== 65) return false
     try {
       const hashed = hasher === "blake2" ? blake2b(message, { dkLen: 32 }) : keccak_256(message)
+      // ethereum wallets return a recovery byte of 27/28 instead of 0/1
+      const v = signature[64]
+      const recoveryBit = publicKey.length === 20 && (v === 27 || v === 28) ? v - 27 : v
       const recovered = secp256k1.Signature.fromBytes(signature.subarray(0, 64), "compact")
-        .addRecoveryBit(signature[64])
+        .addRecoveryBit(recoveryBit)
         .recoverPublicKey(hashed)
 
       if (hasher === "blake2") {
@@ -145,6 +148,7 @@ const verifySingle = (
  * extensions wrap `signRaw` payloads. Payloads over 256 bytes are also retried as
  * their blake2b-256 hash, matching signers that follow the Substrate convention of
  * hashing large payloads before signing (e.g. Ledger Polkadot Generic app).
+ * For ethereum addresses, also accepts `personal_sign` (EIP-191) signatures.
  */
 export function verifySignature(
   message: string | Uint8Array,
@@ -171,6 +175,11 @@ export function verifySignature(
 
     for (const m of [messageU8a, toggled])
       if (m.length > 256) candidates.push(blake2b(m, { dkLen: 32 }))
+
+    if (publicKey.length === 20)
+      candidates.push(
+        concatBytes(ETHEREUM_PREFIX, utf8ToBytes(String(messageU8a.length)), messageU8a),
+      )
   }
 
   for (const candidate of candidates) {
