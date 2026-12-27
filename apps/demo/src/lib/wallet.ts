@@ -36,11 +36,11 @@ declare global {
   }
 }
 
-export const APP_NAME = "Sign-In with Substrate Demo"
+const APP_NAME = "Sign-In with Substrate Demo"
 
 const enabled = new Map<string, Promise<Injected>>()
 
-export const getWalletSources = (): string[] => Object.keys(window.injectedWeb3 ?? {})
+const getWalletSources = (): string[] => Object.keys(window.injectedWeb3 ?? {})
 
 export const getInjected = (source: string): Promise<Injected> => {
   const provider = window.injectedWeb3?.[source]
