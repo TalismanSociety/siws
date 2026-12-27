@@ -13,6 +13,7 @@
     "build:docs": "pnpm --filter siws-demo build:docs",
     "test": "pnpm -r test",
     "lint": "biome check . --error-on-warnings",
+    "knip": "knip",
     "format": "biome format --write .",
     "preview": "pnpm --filter siws-demo build && pnpm --filter siws-demo preview",
     "deploy": "pnpm --filter siws-demo deploy"
@@ -22,6 +23,7 @@
     "@commitlint/cli": "^19.8.1",
     "@commitlint/config-conventional": "^19.8.1",
     "husky": "^8.0.3",
+    "knip": "^6.58.0",
     "semantic-release": "^25.0.9"
   }
 }

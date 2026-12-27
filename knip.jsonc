@@ -1,0 +1,13 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // Not part of the workspace: the verify skill's Dockerfile installs what they import, then bundles or runs them.
+  "ignoreFiles": [".claude/skills/verify/container/*.mjs"],
+  "workspaces": {
+    "apps/demo": {
+      // The build generates src/routeTree.gen.ts, which imports the routes, and Git ignores it.
+      "entry": ["src/routes/**/*.tsx"],
+      // It doesn't exist before a build, as in CI. Keep this even if Knip suggests removing it after a build.
+      "ignoreUnresolved": ["./routeTree.gen"]
+    }
+  }
+}

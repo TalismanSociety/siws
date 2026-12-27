@@ -28,6 +28,8 @@ jobs:
         run: printf '%s\n' "$PR_TITLE" | pnpm exec commitlint
       - name: Lint
         run: pnpm exec biome ci .
+      - name: Unused files, exports and dependencies
+        run: pnpm knip
       - name: Build
         run: pnpm -r build
       - name: Tests

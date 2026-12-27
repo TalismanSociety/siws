@@ -48,6 +48,9 @@ pnpm test
 pnpm format
 pnpm lint
 
+# find unused files, exports and dependencies (knip)
+pnpm knip
+
 # preview the built demo (app + docs) in the workerd runtime
 pnpm preview
 
