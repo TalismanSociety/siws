@@ -1,12 +1,14 @@
 packages:
   - packages/*
   - apps/*
+# 3 days, in minutes
+minimumReleaseAge: 4320
 overrides:
   # svgo 4.1.0 (via astro) still requires css-select 6 and css-what 7, which have open advisories.
   # Remove once svgo depends on css-select >=7 and css-what >=8.1.0.
   "svgo@4>css-select": ^7.0.0
   "svgo@4>css-what": ^8.1.0
 allowBuilds:
-  esbuild: true
-  sharp: true
-  workerd: true
+  esbuild: false
+  sharp: false
+  workerd: false
