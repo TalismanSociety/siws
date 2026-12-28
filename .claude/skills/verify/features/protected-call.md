@@ -34,3 +34,4 @@ Preconditions:
 - The exit and copy buttons have no accessible name, so they are found by position. The copy button exists only while a text is shown.
 - `"$V" ab clipboard read` is denied in headless Chromium. To check the clipboard itself, paste it in the docs search: `"$V" open /docs/`, `"$V" ab find role button click --name "Search"`, `"$V" ab focus "dialog[open] input"`, `"$V" ab clipboard paste`, then `"$V" ab get value "dialog[open] input"`. This ends the session.
 - The session lives in memory for up to one hour. A reload signs the user out.
+- **Live sign-out** has the same bug as **Account returns** in [`connect-wallet.md`](./connect-wallet.md): a change that leads back to the accounts of the first connection does not sign the user out, even when the signed-in account is gone.

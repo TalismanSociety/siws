@@ -36,9 +36,9 @@ Read the matching file in [`features/`](features/README.md) before you drive a f
 E=$("$V" evidence)   # this run's evidence folder, same path on the host and in the container
 ```
 
-`up` builds the image if needed, starts the container, builds the lib, docs and demo with the repo's own `build` script, and opens `/` in the browser. It ends with `ready:`. If a step fails, it removes the container and names the log folder. It took about 45 s with a new image and 12 s otherwise on 2026-12-27.
+`up` builds the image if needed, starts the container, builds the lib, docs and demo with the repo's own `build` script, and opens `/` in the browser. It ends with `ready:`. If a step fails, it removes the container and names the log folder. It takes 10 to 30 s when the image exists and 1 to 4 minutes when it must be built, so give the command a timeout of at least 5 minutes.
 
-**After an edit**, run `"$V" open <path>`, `"$V" consumer` or `"$V" sync`. Each one copies the changed files and rebuilds everything in about 8 s, or does nothing when no file changed. Other commands act on the last build. If the build fails, the command prints the errors and exits 1. If dependencies or `container/` changed, it asks for `"$V" down`, then `"$V" up`.
+**After an edit**, run `"$V" open <path>`, `"$V" consumer` or `"$V" sync`. Each one copies the changed files and rebuilds everything in 10 to 30 s, or does nothing when no file changed. Other commands act on the last build. If the build fails, the command prints the errors and exits 1. If dependencies or `container/` changed, it asks for `"$V" down`, then `"$V" up`.
 
 ## Doctor
 

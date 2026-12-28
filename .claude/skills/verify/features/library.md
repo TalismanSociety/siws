@@ -63,7 +63,7 @@ JS
 
 ## Gotchas
 
-- An expired message is reported as `Invalid SIWS message.`, not as expired. Its `cause` holds the precise error.
+- An expired message is reported as `Invalid SIWS message.`, not as expired. For a text message, its `cause` holds the precise error. For a JSON message, the `cause` has no message.
 - `verifySIWS` does not check the nonce or the domain. That is the caller's job, so a wrong one is not a finding here.
 - Do not pipe `consumer` into another command: the pipe hides a failed exit code.
 - The packed version is `0.0.0-verify`, because the release sets the real one.
