@@ -79,7 +79,7 @@ The wallet is injected at `window.injectedWeb3`, the interface that every Substr
 | `"$V" wallet installed <how>` | `yes` or `no`, from the next `"$V" open`                                                                                                      |
 | `"$V" wallet reset`           | Refuses a waiting request, then goes back to Alice and Bob, everything approved, no recorded request                                          |
 
-Settings survive navigation. Start each journey with `"$V" wallet reset`.
+Settings survive navigation. Run `"$V" wallet reset` before you start a feature file, and where its steps say so.
 
 ### Library
 
