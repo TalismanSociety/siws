@@ -10,9 +10,9 @@ This directory is the maintained source for verifying what SIWS users see: visit
 
 ## Driving conventions
 
-- Every journey starts with `"$V" open /`, unless it says that it continues the previous one.
+- A journey continues from the state that the previous one left, unless its steps open a page or use **Connect**.
 - `click "<name>"` stands for `"$V" ab find role button click --name "<name>" --exact`.
-- `toast` stands for `"$V" ab wait "[role=region] li"`, then `"$V" ab get text "[role=region] li"`.
+- `toast` stands for `"$V" ab wait "[role=region] li"`, then `"$V" ab get text "[role=region] li"`. A toast closes after 5 seconds: run the action, `toast` and any click on the toast's button in one shell command.
 - **Connect** stands for `"$V" open /`, click `Connect Wallet`, then `"$V" ab wait --text "Select an account"`.
 
 ## Proof and skip reporting

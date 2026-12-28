@@ -111,7 +111,7 @@ up() {
 
   stage_image
   if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-    echo "building $IMAGE, about a minute"
+    echo "building $IMAGE, 1 to 4 minutes"
     pnpm_version=$(sed -nE 's/.*"packageManager": "pnpm@([^"+]+).*/\1/p' "$ROOT/package.json")
     docker build -q -t "$IMAGE" --label siws-verify=image --build-arg PNPM_VERSION="$pnpm_version" \
       --build-arg HOST_UID="$(id -u)" --build-arg HOST_GID="$(id -g)" "$CONTEXT" >/dev/null

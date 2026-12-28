@@ -36,9 +36,9 @@ Read the matching file in [`features/`](features/README.md) before you drive a f
 E=$("$V" evidence)   # this run's evidence folder, same path on the host and in the container
 ```
 
-`up` builds the image if needed, starts the container, builds the lib, docs and demo with the repo's own `build` script, and opens `/` in the browser. It ends with `ready:`. If a step fails, it removes the container and names the log folder. It took about 45 s with a new image and 12 s otherwise on 2026-12-27.
+`up` builds the image if needed, starts the container, builds the lib, docs and demo with the repo's own `build` script, and opens `/` in the browser. It ends with `ready:`. If a step fails, it removes the container and names the log folder. It takes 10 to 30 s when the image exists and 1 to 4 minutes when it must be built, so give the command a timeout of at least 5 minutes.
 
-**After an edit**, run `"$V" open <path>`, `"$V" consumer` or `"$V" sync`. Each one copies the changed files and rebuilds everything in about 8 s, or does nothing when no file changed. Other commands act on the last build. If the build fails, the command prints the errors and exits 1. If dependencies or `container/` changed, it asks for `"$V" down`, then `"$V" up`.
+**After an edit**, run `"$V" open <path>`, `"$V" consumer` or `"$V" sync`. Each one copies the changed files and rebuilds everything in 10 to 30 s, or does nothing when no file changed. Other commands act on the last build. If the build fails, the command prints the errors and exits 1. If dependencies or `container/` changed, it asks for `"$V" down`, then `"$V" up`.
 
 ## Doctor
 
@@ -79,7 +79,7 @@ The wallet is injected at `window.injectedWeb3`, the interface that every Substr
 | `"$V" wallet installed <how>` | `yes` or `no`, from the next `"$V" open`                                                                                                      |
 | `"$V" wallet reset`           | Refuses a waiting request, then goes back to Alice and Bob, everything approved, no recorded request                                          |
 
-Settings survive navigation. Start each journey with `"$V" wallet reset`.
+Settings survive navigation. Run `"$V" wallet reset` before you start a feature file, and where its steps say so.
 
 ### Library
 

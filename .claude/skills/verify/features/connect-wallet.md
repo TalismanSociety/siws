@@ -37,4 +37,4 @@ Preconditions:
 - `"$V" wallet installed` takes effect on the next `"$V" open`. The other settings apply at once.
 - A refusal and a missing wallet look the same to the user. That is how the demo works, not a broken run.
 - The demo asks the wallet for access once per page load. Run `"$V" open /` before you test another answer.
-- **Account returns** fails today: the page ignores a change that leads back to the accounts of the first connection, until a reload. It is a bug in the demo, not in the run.
+- **Account returns** fails today: the page ignores a change that leads back to the accounts of the first connection. `Cancel` then `Connect Wallet`, or a reload, shows the right list. It is a bug in the demo, not in the run.
